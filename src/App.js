@@ -218,7 +218,8 @@ function App() {
   // Contribution History
   const [contributions, setContributions] = useState([]);
   const [showContributionHistory, setShowContributionHistory] = useState(null);
-  const [contributionForm, setContributionForm] = useState({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: dhakaNow().date });
+  const [contributionForm, setContributionForm] = useState({ month: dhakaNow().date.slice(0, 7), amount: 1000, date: dhakaNow().date });
+  const [savingContribution, setSavingContribution] = useState(false);
 
   // Load everything from Supabase once signed in
   useEffect(() => {
@@ -288,23 +289,30 @@ function App() {
   };
 
   const addContribution = async (memberId) => {
+    if (savingContribution) return;
     const amount = parseInt(contributionForm.amount);
     if (!amount || !contributionForm.month || !contributionForm.date) {
       alert('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
       return;
     }
+    if (contributions.some(c => c.memberId === memberId && c.month === contributionForm.month)) {
+      alert('এই মাসের জমা আগেই যোগ করা হয়েছে');
+      return;
+    }
+    setSavingContribution(true);
     const now = dhakaNow();
     const { data, error } = await supabase
       .from('contributions')
       .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, paid_time: now.time, status: 'paid' })
       .select()
       .single();
+    setSavingContribution(false);
     if (error) {
-      alert('অবদান যোগ করা যায়নি: ' + error.message);
+      alert(error.code === '23505' ? 'এই মাসের জমা আগেই যোগ করা হয়েছে' : 'জমা যোগ করা যায়নি: ' + error.message);
       return;
     }
     setContributions([...contributions, rowToContribution(data)]);
-    setContributionForm({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: dhakaNow().date });
+    setContributionForm({ month: dhakaNow().date.slice(0, 7), amount: monthlyContribution, date: dhakaNow().date });
   };
 
   const addExpense = async () => {
@@ -942,7 +950,10 @@ function App() {
                     {/* Only show Contribution History button - NO Edit/Delete in Members tab */}
                     {editingId !== member.id && (
                       <button
-                        onClick={() => setShowContributionHistory(member.id)}
+                        onClick={() => {
+                          setContributionForm({ month: dhakaNow().date.slice(0, 7), amount: monthlyContribution, date: dhakaNow().date });
+                          setShowContributionHistory(member.id);
+                        }}
                         className="w-full bg-teal-100 text-teal-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-teal-200 transition"
                       >
                         📅 জমার তারিখ
@@ -976,7 +987,8 @@ function App() {
 
                     {/* Add New Contribution */}
                     <div className="border-t pt-4">
-                      <h4 className="text-sm font-bold text-gray-900 mb-3">নতুন জমা যোগ করুন</h4>
+                      <h4 className="text-sm font-bold text-gray-900 mb-1">বকেয়া বা বিশেষ জমা যোগ করুন</h4>
+                      <p className="text-xs text-gray-500 mb-3">প্রতি মাসের নিয়মিত জমা ধরে নেওয়া হয়। শুধু বাকি থাকা মাস বা ভিন্ন পরিমাণ হলে এখানে যোগ করুন। একই মাসে একবারের বেশি যোগ হবে না।</p>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">কোন মাসের জমা</label>
                       <input
                         type="month"
@@ -999,11 +1011,15 @@ function App() {
                         onChange={(e) => setContributionForm({...contributionForm, date: e.target.value})}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                       />
+                      {contributions.some(c => c.memberId === showContributionHistory && c.month === contributionForm.month) && (
+                        <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 mb-3">এই মাসের জমা আগেই যোগ করা হয়েছে। অন্য মাস বেছে নিন।</p>
+                      )}
                       <button
                         onClick={() => addContribution(showContributionHistory)}
-                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
+                        disabled={savingContribution || contributions.some(c => c.memberId === showContributionHistory && c.month === contributionForm.month)}
+                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none"
                       >
-                        ✓ যোগ করুন
+                        {savingContribution ? 'যোগ হচ্ছে...' : '✓ যোগ করুন'}
                       </button>
                     </div>
                   </div>
