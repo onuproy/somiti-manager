@@ -338,6 +338,40 @@ function App() {
     setContributionForm({ month: dhakaNow().date.slice(0, 7), amount: monthlyContribution, date: dhakaNow().date });
   };
 
+  // টগল: চালু করলে এই মাসের জমা (সময়সহ) রেকর্ড হয়, বন্ধ করলে সেই জমা মুছে যায়
+  const toggleStatus = async (id) => {
+    const member = members.find(m => m.id === id);
+    if (!member || savingContribution) return;
+    const existing = contributions.filter(c => c.memberId === id && c.month === currentMonth);
+    setSavingContribution(true);
+    if (existing.length === 0) {
+      const now = dhakaNow();
+      const { data, error } = await supabase
+        .from('contributions')
+        .insert({ member_id: id, month: currentMonth, amount: monthlyContribution, date: now.date, paid_time: now.time, status: 'paid' })
+        .select()
+        .single();
+      setSavingContribution(false);
+      if (error) {
+        alert('জমা রেকর্ড করা যায়নি: ' + error.message);
+        return;
+      }
+      setContributions([...contributions, rowToContribution(data)]);
+    } else {
+      if (!window.confirm(member.name + '-এর এই মাসের জমা মুছে ফেলবেন? এতে মোট সংগ্রহও কমবে।')) {
+        setSavingContribution(false);
+        return;
+      }
+      const { error } = await supabase.from('contributions').delete().eq('member_id', id).eq('month', currentMonth);
+      setSavingContribution(false);
+      if (error) {
+        alert('জমা মুছে ফেলা যায়নি: ' + error.message);
+        return;
+      }
+      setContributions(contributions.filter(c => !(c.memberId === id && c.month === currentMonth)));
+    }
+  };
+
   const addExpense = async () => {
     const amount = parseFloat(expenseForm.amount);
     if (!expenseForm.description || !amount) {
@@ -573,7 +607,7 @@ function App() {
     const body =
       pdfSummary([
         ['মোট সদস্য', String(members.length)],
-        ['পেমেন্ট পাওয়া', String(paidCount)],
+        ['জমা হয়েছে', String(paidCount)],
         ['বকেয়া', String(members.length - paidCount)],
         ['মাসিক অবদান', taka(monthlyContribution)],
       ]) +
@@ -810,7 +844,7 @@ function App() {
                   <p className="text-2xl md:text-4xl font-black text-blue-600 mt-1 md:mt-2">{members.length}</p>
                 </div>
                 <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-3 md:p-6">
-                  <p className="text-purple-900 font-semibold text-xs md:text-sm uppercase">পেমেন্ট পাওয়া</p>
+                  <p className="text-purple-900 font-semibold text-xs md:text-sm uppercase">জমা হয়েছে</p>
                   <p className="text-2xl md:text-4xl font-black text-purple-600 mt-1 md:mt-2">{paidCount}/{members.length}</p>
                 </div>
                 <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-3 md:p-6">
@@ -879,7 +913,7 @@ function App() {
                   <h2 className="text-xl md:text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
                   <div className="flex flex-wrap gap-2 mt-2">
                     <span className={PILL}>মোট: {members.length} জন</span>
-                    <span className={PILL_GREEN}>পেমেন্ট পাওয়া: {paidCount}</span>
+                    <span className={PILL_GREEN}>জমা হয়েছে: {paidCount}</span>
                     <span className={PILL_AMBER}>বকেয়া: {members.length - paidCount}</span>
                   </div>
                 </div>
@@ -970,13 +1004,24 @@ function App() {
                       <p className="text-lg md:text-xl font-bold text-teal-600">৳{money(monthlyContribution)}</p>
                     </div>
 
-                    {/* এই মাসের জমার অবস্থা (জমা যোগ করলে নিজে থেকেই বদলায়) */}
+                    {/* পেমেন্ট টগল: চালু = এই মাসের জমা রেকর্ড হয় */}
                     <div className="mb-3">
-                      <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border ${
-                        member.status === 'paid' ? 'bg-green-50 text-green-700 border-green-200' : 'bg-orange-50 text-orange-700 border-orange-200'
-                      }`}>
-                        {member.status === 'paid' ? '✓ এই মাসের জমা হয়েছে' : '⏳ এই মাসের জমা বাকি'}
-                      </span>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <button
+                          onClick={() => toggleStatus(member.id)}
+                          disabled={savingContribution}
+                          className={`relative inline-flex h-5 w-10 items-center rounded-full transition ${
+                            member.status === 'paid' ? 'bg-green-400' : 'bg-orange-300'
+                          } ${savingContribution ? 'opacity-60' : ''}`}
+                        >
+                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                            member.status === 'paid' ? 'translate-x-5' : 'translate-x-0.5'
+                          }`}/>
+                        </button>
+                        <span className="text-xs font-medium text-gray-700">
+                          {member.status === 'paid' ? 'জমা হয়েছে' : 'পেন্ডিং'}
+                        </span>
+                      </label>
                     </div>
 
                     {/* Only show Contribution History button - NO Edit/Delete in Members tab */}
@@ -1465,7 +1510,7 @@ function App() {
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
                           member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
                         }`}>
-                          {member.status === 'paid' ? '✓ পেমেন্ট' : '✕ বাকি'}
+                          {member.status === 'paid' ? '✓ জমা হয়েছে' : '✕ বাকি'}
                         </span>
                       </div>
 
