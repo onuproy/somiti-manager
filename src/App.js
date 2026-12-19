@@ -10,11 +10,13 @@ function App() {
   // Settings
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
   const [tempContribution, setTempContribution] = useState(1000);
+  const [savedContribution, setSavedContribution] = useState(false);
   const [loanInterestRates, setLoanInterestRates] = useState('5,8,10,12,15');
   const [tempLoanInterestRates, setTempLoanInterestRates] = useState('5,8,10,12,15');
+  const [savedInterestRates, setSavedInterestRates] = useState(false);
   const [loanTerms, setLoanTerms] = useState('3,6,8,12');
   const [tempLoanTerms, setTempLoanTerms] = useState('3,6,8,12');
-  const [savedMessage, setSavedMessage] = useState(false);
+  const [savedTerms, setSavedTerms] = useState(false);
 
   // Members State
   const [members, setMembers] = useState([
@@ -818,9 +820,9 @@ function App() {
               <div className="bg-white rounded-xl border border-gray-200 p-4 md:p-8 shadow-sm">
                 <div className="mb-6 md:mb-8">
                   <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
-                    মাসিক অবদান রাশি
+                    মাসিক জমার পরিমাণ
                   </label>
-                  <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">সব সদস্যের জন্য প্রতি মাসে দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
+                  <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">সব সদস্যের জন্য প্রতি মাসে জমা দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 md:gap-3">
                     <input
                       type="number"
@@ -832,18 +834,18 @@ function App() {
                     <button
                       onClick={() => {
                         setMonthlyContribution(tempContribution);
-                        setSavedMessage(true);
-                        setTimeout(() => setSavedMessage(false), 2000);
+                        setSavedContribution(true);
+                        setTimeout(() => setSavedContribution(false), 2000);
                       }}
                       className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
                   </div>
-                  {savedMessage && (
-                    <p className="text-sm text-green-600 mt-3 font-semibold">✓ সেভ হয়েছে!</p>
+                  {savedContribution && (
+                    <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
                   )}
-                  <p className="text-sm text-blue-600 mt-4">ন্যূনতম পেমেন্ট: ৳{monthlyContribution.toLocaleString()} × {members.length} সদস্য = ৳{(monthlyContribution * members.length).toLocaleString()}</p>
+                  <p className="text-sm text-blue-600 mt-4">মোট প্রত্যাশিত: ৳{monthlyContribution.toLocaleString()} × {members.length} সদস্য = ৳{(monthlyContribution * members.length).toLocaleString()}</p>
                 </div>
 
                 {/* Loan Interest Rates */}
@@ -862,14 +864,17 @@ function App() {
                     <button
                       onClick={() => {
                         setLoanInterestRates(tempLoanInterestRates);
-                        setSavedMessage(true);
-                        setTimeout(() => setSavedMessage(false), 2000);
+                        setSavedInterestRates(true);
+                        setTimeout(() => setSavedInterestRates(false), 2000);
                       }}
                       className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
                   </div>
+                  {savedInterestRates && (
+                    <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
+                  )}
                   <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanInterestRates}</p>
                 </div>
 
@@ -889,14 +894,17 @@ function App() {
                     <button
                       onClick={() => {
                         setLoanTerms(tempLoanTerms);
-                        setSavedMessage(true);
-                        setTimeout(() => setSavedMessage(false), 2000);
+                        setSavedTerms(true);
+                        setTimeout(() => setSavedTerms(false), 2000);
                       }}
                       className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
                   </div>
+                  {savedTerms && (
+                    <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
+                  )}
                   <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanTerms}</p>
                 </div>
               </div>
