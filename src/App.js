@@ -11,9 +11,9 @@ function App() {
   const [members, setMembers] = useState([
     { id: 1, name: 'রহিম আহমেদ', contribution: 1000, status: 'paid', mobile: '01712345678' },
     { id: 2, name: 'করিম খান', contribution: 1000, status: 'paid', mobile: '01812345678' },
-    { id: 3, name: 'ফাতিমা আক্তার', contribution: 1000, status: 'pending', mobile: '01912345678' },
+    { id: 3, name: 'ফাতিমা আক্তার', contribution: 1200, status: 'pending', mobile: '01912345678' },
     { id: 4, name: 'সালিম মিয়া', contribution: 1000, status: 'paid', mobile: '01512345678' },
-    { id: 5, name: 'নাজমা বেগম', contribution: 1000, status: 'paid', mobile: '01612345678' },
+    { id: 5, name: 'নাজমা বেগম', contribution: 1500, status: 'paid', mobile: '01612345678' },
     { id: 6, name: 'হাসান মিয়া', contribution: 1000, status: 'paid', mobile: '01412345678' },
     { id: 7, name: 'আয়শা খাতুন', contribution: 1000, status: 'pending', mobile: '01312345678' },
     { id: 8, name: 'মুসা আহমেদ', contribution: 1000, status: 'paid', mobile: '01212345678' },
@@ -23,6 +23,7 @@ function App() {
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', mobile: '' });
   const [editingId, setEditingId] = useState(null);
+  const [editData, setEditData] = useState({ name: '', contribution: 0 });
 
   const chartData = [
     { month: 'জানু', collection: 10000, expense: 500 },
@@ -69,6 +70,18 @@ function App() {
     setShowAddMember(false);
   };
 
+  const startEdit = (member) => {
+    setEditingId(member.id);
+    setEditData({ name: member.name, contribution: member.contribution });
+  };
+
+  const saveEdit = (id) => {
+    setMembers(members.map(m =>
+      m.id === id ? { ...m, name: editData.name, contribution: editData.contribution } : m
+    ));
+    setEditingId(null);
+  };
+
   const deleteMember = (id) => {
     if (window.confirm('সদস্য মুছে ফেলতে চান?')) {
       setMembers(members.filter(m => m.id !== id));
@@ -82,7 +95,7 @@ function App() {
   };
 
   const paidCount = members.filter(m => m.status === 'paid').length;
-  const totalCollection = members.filter(m => m.status === 'paid').length * 1000;
+  const totalCollection = members.filter(m => m.status === 'paid').reduce((sum, m) => sum + m.contribution, 0);
 
   if (!isLoggedIn) {
     return (
@@ -306,6 +319,7 @@ function App() {
                   <table className="w-full">
                     <thead className="bg-gray-50 border-b border-gray-200">
                       <tr>
+                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">ক্রমিক</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">নাম</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">মোবাইল</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">অবদান</th>
@@ -314,30 +328,83 @@ function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {members.map((member) => (
-                        <tr key={member.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
-                          <td className="px-6 py-4 font-medium text-gray-900">{member.name}</td>
+                      {members.map((member, index) => (
+                        <tr
+                          key={member.id}
+                          className={`border-b border-gray-200 hover:shadow-md transition ${
+                            member.status === 'paid' ? 'bg-green-50' : 'bg-gray-50'
+                          }`}
+                        >
+                          <td className="px-6 py-4 font-semibold text-gray-700">{index + 1}</td>
+                          <td className="px-6 py-4 font-medium text-gray-900">
+                            {editingId === member.id ? (
+                              <input
+                                type="text"
+                                value={editData.name}
+                                onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                                className="w-full px-3 py-2 rounded border border-indigo-500 focus:outline-none"
+                              />
+                            ) : (
+                              member.name
+                            )}
+                          </td>
                           <td className="px-6 py-4 text-gray-600">{member.mobile}</td>
-                          <td className="px-6 py-4 font-semibold text-gray-900">৳{member.contribution.toLocaleString()}</td>
-                          <td className="px-6 py-4">
-                            <button
-                              onClick={() => toggleStatus(member.id)}
-                              className={`inline-block px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
-                                member.status === 'paid'
-                                  ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                                  : 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'
-                              }`}
-                            >
-                              {member.status === 'paid' ? '✓ পেমেন্ট পেয়েছি' : '⏳ বাকি'}
-                            </button>
+                          <td className="px-6 py-4 font-semibold text-gray-900">
+                            {editingId === member.id ? (
+                              <input
+                                type="number"
+                                value={editData.contribution}
+                                onChange={(e) => setEditData({ ...editData, contribution: parseInt(e.target.value) })}
+                                className="w-24 px-3 py-2 rounded border border-indigo-500 focus:outline-none"
+                              />
+                            ) : (
+                              `৳${member.contribution.toLocaleString()}`
+                            )}
                           </td>
                           <td className="px-6 py-4">
                             <button
-                              onClick={() => deleteMember(member.id)}
-                              className="text-red-600 hover:text-red-800 hover:bg-red-50 px-4 py-2 rounded-lg transition font-medium text-sm"
+                              onClick={() => toggleStatus(member.id)}
+                              className={`inline-block px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+                                member.status === 'paid'
+                                  ? 'bg-green-200 text-green-800 hover:bg-green-300'
+                                  : 'bg-gray-300 text-gray-800 hover:bg-gray-400'
+                              }`}
                             >
-                              🗑️ মুছুন
+                              {member.status === 'paid' ? '✓ পেমেন্ট' : '⏳ বাকি'}
                             </button>
+                          </td>
+                          <td className="px-6 py-4 space-x-2 flex">
+                            {editingId === member.id ? (
+                              <>
+                                <button
+                                  onClick={() => saveEdit(member.id)}
+                                  className="text-green-600 hover:text-green-800 font-bold text-sm"
+                                >
+                                  ✓ সংরক্ষণ
+                                </button>
+                                <button
+                                  onClick={() => setEditingId(null)}
+                                  className="text-gray-600 hover:text-gray-800 font-bold text-sm"
+                                >
+                                  ✕ বাতিল
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => startEdit(member)}
+                                  className="text-blue-600 hover:text-blue-800 font-bold text-sm"
+                                >
+                                  ✏️ সম্পাদনা
+                                </button>
+                                <button
+                                  onClick={() => deleteMember(member.id)}
+                                  className="text-red-600 hover:text-red-800 font-bold text-sm"
+                                >
+                                  🗑️ মুছুন
+                                </button>
+                              </>
+                            )}
                           </td>
                         </tr>
                       ))}
