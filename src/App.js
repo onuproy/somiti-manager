@@ -127,6 +127,9 @@ function App() {
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
   const [showExpenseForm, setShowExpenseForm] = useState(false);
 
+  // Logout confirmation
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
     { id: 'members', label: 'সদস্য', icon: '👥' },
@@ -284,7 +287,7 @@ function App() {
           ))}
         </nav>
         <div className="p-4 border-t border-gray-200">
-          <button onClick={() => setIsLoggedIn(false)} className="w-full text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-200 hover:text-teal-700 font-medium transition">
+          <button onClick={() => setShowLogoutConfirm(true)} className="w-full text-left px-4 py-3 rounded-lg text-red-600 hover:bg-red-50 hover:text-red-800 font-medium transition">
             {sidebarOpen ? '🚪 লগআউট' : '🚪'}
           </button>
         </div>
@@ -1344,6 +1347,36 @@ function App() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Logout Confirmation Modal */}
+          {showLogoutConfirm && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="bg-white rounded-xl border-2 border-red-200 p-8 max-w-sm mx-4 shadow-2xl">
+                <div className="text-center mb-6">
+                  <div className="text-5xl mb-4">🚪</div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2">লগআউট করবেন?</h2>
+                  <p className="text-gray-600">আপনি কি নিশ্চিত যে লগআউট করতে চান?</p>
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setShowLogoutConfirm(false)}
+                    className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-900 px-4 py-3 rounded-lg font-semibold transition"
+                  >
+                    ✕ বাতিল করুন
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowLogoutConfirm(false);
+                      setIsLoggedIn(false);
+                    }}
+                    className="flex-1 bg-gradient-to-r from-red-600 to-orange-500 hover:shadow-lg text-white px-4 py-3 rounded-lg font-semibold transition"
+                  >
+                    ✓ লগআউট করুন
+                  </button>
                 </div>
               </div>
             </div>
