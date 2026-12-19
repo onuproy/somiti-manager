@@ -326,7 +326,7 @@ function App() {
     const now = dhakaNow();
     const { data, error } = await supabase
       .from('contributions')
-      .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, paid_time: now.time, status: 'paid' })
+      .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, paid_time: contributionForm.date === now.date ? now.time : null, status: 'paid' })
       .select()
       .single();
     setSavingContribution(false);
