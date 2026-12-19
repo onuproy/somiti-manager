@@ -1,15 +1,37 @@
 import React, { useState } from 'react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import './App.css';
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const chartData = [
-    { month: 'জানু', collection: 10000, expense: 500 },
-    { month: 'ফেব', collection: 12000, expense: 600 },
-    { month: 'মার্চ', collection: 15000, expense: 700 },
+    { month: 'জানু', collection: 10000, expense: 500, loan: 5000 },
+    { month: 'ফেব', collection: 12000, expense: 600, loan: 6000 },
+    { month: 'মার্চ', collection: 15000, expense: 700, loan: 7500 },
+  ];
+
+  const kpis = [
+    { label: 'মোট সংগ্রহ', value: 150000, prev: 100000, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
+    { label: 'বকেয়া লোন', value: 50000, prev: 40000, icon: '💳', gradient: 'from-orange-500 to-orange-600' },
+    { label: 'মোট খরচ', value: 5000, prev: 6000, icon: '📉', gradient: 'from-red-500 to-red-600' },
+    { label: 'ব্যালেন্স', value: 95000, prev: 54000, icon: '✨', gradient: 'from-green-500 to-green-600' },
+  ];
+
+  const members = [
+    { id: 1, name: 'রহিম আহমেদ', contribution: 1000, status: 'paid', mobile: '01712345678' },
+    { id: 2, name: 'করিম খান', contribution: 1000, status: 'paid', mobile: '01812345678' },
+    { id: 3, name: 'ফাতিমা আক্তার', contribution: 1000, status: 'pending', mobile: '01912345678' },
+    { id: 4, name: 'সালিম মিয়া', contribution: 1000, status: 'paid', mobile: '01512345678' },
+    { id: 5, name: 'নাজমা বেগম', contribution: 1000, status: 'paid', mobile: '01612345678' },
+  ];
+
+  const loans = [
+    { id: 1, member: 'রহিম আহমেদ', amount: 50000, interest: 10, status: 'active', paid: 25000 },
+    { id: 2, member: 'করিম খান', amount: 30000, interest: 12, status: 'active', paid: 15000 },
+    { id: 3, member: 'ফাতিমা আক্তার', amount: 20000, interest: 8, status: 'completed', paid: 20000 },
   ];
 
   const menuItems = [
@@ -21,199 +43,251 @@ function App() {
     { id: 'settings', label: 'সেটিংস', icon: '⚙️' },
   ];
 
-  // KPI Data with deltas (Design Skill: honest numbers)
-  const kpis = [
-    { label: 'মোট সংগ্রহ', value: 150000, prev: 100000, status: 'up' },
-    { label: 'বকেয়া লোন', value: 50000, prev: 40000, status: 'neutral' },
-    { label: 'মোট খরচ', value: 5000, prev: 6000, status: 'down' },
-    { label: 'উপলব্ধ ব্যালেন্স', value: 95000, prev: 54000, status: 'up' },
-  ];
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
+        <div className="absolute inset-0 opacity-20">
+          <div className="absolute top-20 right-20 w-72 h-72 bg-white rounded-full mix-blend-multiply filter blur-3xl animate-pulse"></div>
+          <div className="absolute bottom-20 left-20 w-72 h-72 bg-white rounded-full mix-blend-multiply filter blur-3xl animate-pulse delay-2000"></div>
+        </div>
 
-  const formatNumber = (num) => {
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(0) + 'K';
-    return num.toString();
-  };
+        <div className="relative bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md backdrop-blur-xl bg-opacity-95">
+          <div className="text-center mb-8">
+            <div className="text-5xl mb-4 inline-block bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">💰</div>
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent mb-2">সমিতি ম্যানেজার</h1>
+            <p className="text-gray-600 text-sm">আপনার সমিতির আর্থিক ব্যবস্থাপনা সহজ করুন</p>
+          </div>
 
-  const getDelta = (current, previous) => {
-    const delta = current - previous;
-    const percent = ((delta / previous) * 100).toFixed(0);
-    return { delta, percent };
-  };
+          <form onSubmit={(e) => { e.preventDefault(); setIsLoggedIn(true); }} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">ইমেইল</label>
+              <input type="email" defaultValue="admin@somiti.com" className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="আপনার ইমেইল" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">পাসওয়ার্ড</label>
+              <input type="password" defaultValue="password" className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="পাসওয়ার্ড" />
+            </div>
+            <button type="submit" className="w-full bg-gradient-to-r from-indigo-600 to-pink-600 text-white py-3 rounded-lg font-semibold hover:shadow-lg transform hover:scale-105 transition duration-200">
+              প্রবেশ করুন
+            </button>
+          </form>
+
+          <div className="mt-6 text-center text-sm text-gray-600">
+            <p>Demo credentials প্রদত্ত - প্রবেশ করতে ক্লিক করুন</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-gray-50">
-      {/* Sidebar - Clean, minimal */}
-      <aside className={`bg-white border-r border-gray-200 transition-all duration-300 ${sidebarOpen ? 'w-56' : 'w-20'} flex flex-col`}>
-        <div className="p-4 border-b border-gray-200">
-          <h1 className={`text-xs font-semibold text-gray-900 uppercase tracking-wide ${!sidebarOpen && 'text-center'}`}>
-            {sidebarOpen ? 'সমিতি' : '📊'}
+      {/* Sidebar */}
+      <aside className={`bg-gradient-to-b from-gray-900 to-gray-800 text-white transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'} flex flex-col shadow-xl`}>
+        <div className="p-6 border-b border-gray-700">
+          <h1 className={`text-2xl font-black bg-gradient-to-r from-indigo-400 to-pink-400 bg-clip-text text-transparent ${!sidebarOpen && 'text-center'}`}>
+            {sidebarOpen ? '💰 সমিতি' : '💰'}
           </h1>
         </div>
-        <nav className="flex-1 mt-2 space-y-1 px-2">
+        <nav className="flex-1 mt-8 space-y-2 px-3">
           {menuItems.map((item) => (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full text-left px-3 py-2.5 rounded-md text-sm transition ${
+              className={`w-full text-left px-4 py-3 rounded-lg font-medium transition duration-200 ${
                 activeTab === item.id
-                  ? 'bg-gray-900 text-white'
-                  : 'text-gray-700 hover:bg-gray-100'
+                  ? 'bg-gradient-to-r from-indigo-600 to-pink-600 text-white shadow-lg'
+                  : 'text-gray-300 hover:bg-gray-700 hover:text-white'
               }`}
               title={item.label}
             >
-              <span className="text-base">{item.icon}</span>
-              {sidebarOpen && <span className="ml-3 inline-block">{item.label}</span>}
+              <span className="text-xl mr-3">{item.icon}</span>
+              {sidebarOpen && <span>{item.label}</span>}
             </button>
           ))}
         </nav>
+        <div className="p-4 border-t border-gray-700">
+          <button onClick={() => setIsLoggedIn(false)} className="w-full text-left px-4 py-3 rounded-lg text-gray-300 hover:bg-gray-700 hover:text-white font-medium transition">
+            {sidebarOpen ? '🚪 লগআউট' : '🚪'}
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Header - Clean, minimal */}
-        <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="text-gray-600 hover:text-gray-900"
-            title="Toggle sidebar"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          <h1 className="text-lg font-semibold text-gray-900">সমিতি ম্যানেজার</h1>
-          <div className="text-xs text-gray-500">আজ</div>
+        {/* Header */}
+        <header className="bg-white border-b border-gray-200 px-8 py-5 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="p-2 hover:bg-gray-100 rounded-lg transition"
+              title="Toggle sidebar"
+            >
+              <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">সমিতি ম্যানেজার</h1>
+          </div>
+          <div className="text-sm text-gray-600 font-medium">📅 {new Date().toLocaleDateString('bn-BD')}</div>
         </header>
 
-        {/* Content - Design Skill: wordless, numbers first */}
-        <main className="flex-1 overflow-auto p-8">
+        {/* Content */}
+        <main className="flex-1 overflow-auto">
           {activeTab === 'dashboard' && (
-            <div className="max-w-6xl mx-auto space-y-8">
-              {/* KPI Strip - clean, with deltas */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {kpis.map((kpi, idx) => {
-                  const { delta, percent } = getDelta(kpi.value, kpi.prev);
-                  const statusColor = kpi.status === 'up' ? 'text-green-700' :
-                                     kpi.status === 'down' ? 'text-gray-600' : 'text-gray-600';
-
-                  return (
-                    <div key={idx} className="bg-white border border-gray-200 rounded-lg p-6 hover:border-gray-300 transition">
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{kpi.label}</p>
-                      <div className="mt-3 flex items-baseline justify-between">
-                        <p className="text-3xl font-bold text-gray-900">৳{formatNumber(kpi.value)}</p>
-                        <p className={`text-xs font-medium ${statusColor}`} title={`Change: ৳${delta}`}>
-                          {delta >= 0 ? '+' : ''}{percent}%
-                        </p>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-2" title={`Previous: ৳${kpi.prev}`}>
-                        was ৳{formatNumber(kpi.prev)}
-                      </p>
-                    </div>
-                  );
-                })}
+            <div className="p-8 space-y-8 max-w-7xl mx-auto">
+              <div className="mb-8">
+                <h2 className="text-3xl font-bold text-gray-900 mb-2">স্বাগতম 👋</h2>
+                <p className="text-gray-600">আপনার সমিতির আর্থিক অবস্থা এক নজরে দেখুন</p>
               </div>
 
-              {/* Charts - Design Skill: show trends cleanly */}
+              {/* KPI Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {kpis.map((kpi, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-xl transform hover:-translate-y-1 transition duration-200 group"
+                  >
+                    <div className={`bg-gradient-to-br ${kpi.gradient} w-12 h-12 rounded-lg flex items-center justify-center text-white text-xl mb-4 group-hover:scale-110 transition`}>
+                      {kpi.icon}
+                    </div>
+                    <p className="text-gray-600 text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">৳{(kpi.value / 1000).toFixed(0)}K</p>
+                    <p className="text-xs text-gray-500 mt-3">ছিল ৳{(kpi.prev / 1000).toFixed(0)}K</p>
+                    <div className="mt-4 inline-block px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                      ↑ {(((kpi.value - kpi.prev) / kpi.prev) * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Charts */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Line Chart */}
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-6">মাসিক সংগ্রহ</p>
-                  <ResponsiveContainer width="100%" height={260}>
+                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-lg transition">
+                  <h3 className="text-lg font-bold text-gray-900 mb-6">📈 মাসিক সংগ্রহ ট্রেন্ড</h3>
+                  <ResponsiveContainer width="100%" height={300}>
                     <LineChart data={chartData}>
+                      <defs>
+                        <linearGradient id="colorCollection" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="month" stroke="#999" style={{ fontSize: '12px' }} />
-                      <YAxis stroke="#999" style={{ fontSize: '12px' }} />
-                      <Tooltip
-                        contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '4px' }}
-                        formatter={(value) => `৳${formatNumber(value)}`}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="collection"
-                        stroke="#3b82f6"
-                        strokeWidth={2}
-                        dot={{ fill: '#3b82f6', r: 4 }}
-                        activeDot={{ r: 6 }}
-                      />
+                      <XAxis dataKey="month" stroke="#999" />
+                      <YAxis stroke="#999" />
+                      <Tooltip contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
+                      <Line type="monotone" dataKey="collection" stroke="#4f46e5" strokeWidth={3} dot={{ fill: '#4f46e5', r: 5 }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
 
-                {/* Bar Chart */}
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-6">সংগ্রহ ও খরচ</p>
-                  <ResponsiveContainer width="100%" height={260}>
+                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-lg transition">
+                  <h3 className="text-lg font-bold text-gray-900 mb-6">💰 সংগ্রহ ও খরচ তুলনা</h3>
+                  <ResponsiveContainer width="100%" height={300}>
                     <BarChart data={chartData}>
                       <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="month" stroke="#999" style={{ fontSize: '12px' }} />
-                      <YAxis stroke="#999" style={{ fontSize: '12px' }} />
-                      <Tooltip
-                        contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '4px' }}
-                        formatter={(value) => `৳${formatNumber(value)}`}
-                      />
-                      <Bar dataKey="collection" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="expense" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                      <XAxis dataKey="month" stroke="#999" />
+                      <YAxis stroke="#999" />
+                      <Tooltip contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
+                      <Bar dataKey="collection" fill="#4f46e5" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="expense" fill="#ef4444" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              {/* Status - Design Skill: status colors only when needed */}
+              {/* Quick Stats */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">ডাটাবেস</p>
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-sm text-gray-700">সংযোগ</span>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">সক্রিয়</span>
-                  </div>
+                <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-6">
+                  <p className="text-blue-900 font-semibold text-sm uppercase">সক্রিয় সদস্য</p>
+                  <p className="text-4xl font-black text-blue-600 mt-2">১০</p>
                 </div>
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">সদস্য</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-4">১০</p>
-                  <p className="text-xs text-gray-500 mt-2">সক্রিয় সদস্য</p>
+                <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-6">
+                  <p className="text-purple-900 font-semibold text-sm uppercase">চলমান লোন</p>
+                  <p className="text-4xl font-black text-purple-600 mt-2">৳১০০K</p>
                 </div>
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">লোন</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-4">৳৫০K</p>
-                  <p className="text-xs text-gray-500 mt-2">বকেয়া</p>
+                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-6">
+                  <p className="text-green-900 font-semibold text-sm uppercase">এই মাসের সংগ্রহ</p>
+                  <p className="text-4xl font-black text-green-600 mt-2">৳১৫K</p>
                 </div>
               </div>
             </div>
           )}
 
           {activeTab === 'members' && (
-            <div className="max-w-6xl mx-auto bg-white rounded-lg border border-gray-200 p-8">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">সদস্য ব্যবস্থাপনা</h2>
-              <p className="text-gray-600">শীঘ্রই আসছে...</p>
+            <div className="p-8 max-w-6xl mx-auto">
+              <h2 className="text-3xl font-bold text-gray-900 mb-6">👥 সদস্য ব্যবস্থাপনা</h2>
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">নাম</th>
+                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">মোবাইল</th>
+                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">অবদান</th>
+                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">স্ট্যাটাস</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.map((member) => (
+                        <tr key={member.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
+                          <td className="px-6 py-4 font-medium text-gray-900">{member.name}</td>
+                          <td className="px-6 py-4 text-gray-600">{member.mobile}</td>
+                          <td className="px-6 py-4 font-semibold text-gray-900">৳{member.contribution}</td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+                              member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                            }`}>
+                              {member.status === 'paid' ? '✓ প্রদান করেছেন' : '⏳ বাকি'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
           {activeTab === 'loans' && (
-            <div className="max-w-6xl mx-auto bg-white rounded-lg border border-gray-200 p-8">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">লোন ম্যানেজার</h2>
-              <p className="text-gray-600">শীঘ্রই আসছে...</p>
+            <div className="p-8 max-w-6xl mx-auto">
+              <h2 className="text-3xl font-bold text-gray-900 mb-6">💳 লোন ব্যবস্থাপনা</h2>
+              <div className="grid grid-cols-1 gap-6">
+                {loans.map((loan) => (
+                  <div key={loan.id} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg transition">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
+                        <p className="text-sm text-gray-600 mt-1">৳{loan.amount} @ {loan.interest}% সুদ</p>
+                      </div>
+                      <span className={`px-4 py-2 rounded-full text-xs font-semibold ${
+                        loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                      }`}>
+                        {loan.status === 'completed' ? '✓ সম্পূর্ণ' : '⏳ চলমান'}
+                      </span>
+                    </div>
+                    <div className="mt-4 bg-gray-100 rounded-lg h-2 overflow-hidden">
+                      <div
+                        className="bg-gradient-to-r from-indigo-600 to-pink-600 h-full transition-all duration-300"
+                        style={{ width: `${(loan.paid / loan.amount) * 100}%` }}
+                      ></div>
+                    </div>
+                    <p className="text-xs text-gray-600 mt-2">৳{loan.paid} / ৳{loan.amount} প্রদান করা হয়েছে</p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
-          {activeTab === 'expenses' && (
-            <div className="max-w-6xl mx-auto bg-white rounded-lg border border-gray-200 p-8">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">খরচ ট্র্যাকিং</h2>
-              <p className="text-gray-600">শীঘ্রই আসছে...</p>
-            </div>
-          )}
-
-          {activeTab === 'reports' && (
-            <div className="max-w-6xl mx-auto bg-white rounded-lg border border-gray-200 p-8">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">রিপোর্ট</h2>
-              <p className="text-gray-600">শীঘ্রই আসছে...</p>
-            </div>
-          )}
-
-          {activeTab === 'settings' && (
-            <div className="max-w-6xl mx-auto bg-white rounded-lg border border-gray-200 p-8">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">সেটিংস</h2>
-              <p className="text-gray-600">শীঘ্রই আসছে...</p>
+          {(activeTab === 'expenses' || activeTab === 'reports' || activeTab === 'settings') && (
+            <div className="p-8 max-w-6xl mx-auto">
+              <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
+                <div className="text-6xl mb-4">🔄</div>
+                <h2 className="text-2xl font-bold text-gray-900 mb-2">শীঘ্রই আসছে</h2>
+                <p className="text-gray-600">এই বৈশিষ্ট্যটি শীঘ্রই যোগ করা হবে</p>
+              </div>
             </div>
           )}
         </main>
