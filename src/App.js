@@ -364,25 +364,27 @@ function App() {
                           </td>
                           <td className="px-3 py-3 font-semibold text-gray-900 border-r border-gray-100 text-xs">৳{monthlyContribution}</td>
                           <td className="px-3 py-3 border-r border-gray-100">
-                            <button
-                              onClick={() => toggleStatus(member.id)}
-                              className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer ${
-                                member.status === 'paid' ? 'bg-green-500' : 'bg-red-500'
-                              }`}
-                            >
-                              <span
-                                className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                                  member.status === 'paid' ? 'translate-x-7' : 'translate-x-1'
+                            <div className="flex items-center justify-center gap-2">
+                              <button
+                                onClick={() => toggleStatus(member.id)}
+                                className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer ${
+                                  member.status === 'paid' ? 'bg-green-500' : 'bg-red-500'
                                 }`}
-                              />
-                            </button>
-                            <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                              member.status === 'paid'
-                                ? 'bg-green-200 text-green-800'
-                                : 'bg-red-200 text-red-800'
-                            }`}>
-                              {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'বাকি'}
-                            </span>
+                              >
+                                <span
+                                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                                    member.status === 'paid' ? 'translate-x-7' : 'translate-x-1'
+                                  }`}
+                                />
+                              </button>
+                              <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                                member.status === 'paid'
+                                  ? 'bg-green-200 text-green-800'
+                                  : 'bg-red-200 text-red-800'
+                              }`}>
+                                {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'বাকি'}
+                              </span>
+                            </div>
                           </td>
                           <td className="px-3 py-3 space-x-1 flex flex-wrap gap-1">
                             {editingId === member.id ? (
