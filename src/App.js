@@ -114,7 +114,7 @@ function App() {
 
   // Expanded loan state
   const [expandedLoanId, setExpandedLoanId] = useState(null);
-  const [showCompletedLoans, setShowCompletedLoans] = useState(false);
+  const [loanView, setLoanView] = useState('active'); // 'active' | 'completed' | 'history'
 
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
@@ -555,27 +555,37 @@ function App() {
                 </button>
               </div>
 
-              {/* Active/Completed Toggle */}
-              <div className="flex gap-3 mb-6">
+              {/* Active/Completed/History Toggle */}
+              <div className="flex gap-2 md:gap-3 mb-6 flex-wrap">
                 <button
-                  onClick={() => setShowCompletedLoans(false)}
-                  className={`px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition ${
-                    !showCompletedLoans
+                  onClick={() => setLoanView('active')}
+                  className={`px-3 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition text-sm md:text-base ${
+                    loanView === 'active'
                       ? 'bg-teal-600 text-white shadow-lg'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                   }`}
                 >
-                  📋 সক্রিয় লোন ({loans.filter(l => l.status !== 'completed').length})
+                  📋 সক্রিয় ({loans.filter(l => l.status !== 'completed').length})
                 </button>
                 <button
-                  onClick={() => setShowCompletedLoans(true)}
-                  className={`px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition ${
-                    showCompletedLoans
+                  onClick={() => setLoanView('completed')}
+                  className={`px-3 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition text-sm md:text-base ${
+                    loanView === 'completed'
                       ? 'bg-green-600 text-white shadow-lg'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                   }`}
                 >
-                  ✓ পরিশোধিত লোন ({loans.filter(l => l.status === 'completed').length})
+                  ✓ পরিশোধিত ({loans.filter(l => l.status === 'completed').length})
+                </button>
+                <button
+                  onClick={() => setLoanView('history')}
+                  className={`px-3 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition text-sm md:text-base ${
+                    loanView === 'history'
+                      ? 'bg-blue-600 text-white shadow-lg'
+                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  📊 হিস্টোরি
                 </button>
               </div>
 
@@ -685,9 +695,10 @@ function App() {
                 </div>
               )}
 
-              {/* Loans Grid */}
+              {/* Loans Grid or History */}
+              {loanView !== 'history' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-min items-start">
-                {loans.filter(loan => showCompletedLoans ? loan.status === 'completed' : loan.status !== 'completed').map((loan) => (
+                {loans.filter(loan => loanView === 'completed' ? loan.status === 'completed' : loan.status !== 'completed').map((loan) => (
                   <div
                     key={loan.id}
                     className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden transition cursor-pointer ${
@@ -807,6 +818,44 @@ function App() {
                   </div>
                 ))}
               </div>
+              ) : (
+              // Loan History View
+              <div className="bg-white rounded-xl border-2 border-gray-200 p-4 md:p-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-6">📊 লোন হিস্টোরি</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100 border-b-2 border-gray-300">
+                      <tr>
+                        <th className="px-4 py-3 text-left font-bold text-gray-900">সদস্য</th>
+                        <th className="px-4 py-3 text-center font-bold text-gray-900">লোন সংখ্যা</th>
+                        <th className="px-4 py-3 text-right font-bold text-gray-900">মোট টাকা</th>
+                        <th className="px-4 py-3 text-left font-bold text-gray-900">শেষ লোন</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.entries(loans.reduce((acc, loan) => {
+                        if (!acc[loan.member]) {
+                          acc[loan.member] = { count: 0, total: 0, lastDate: loan.createdDate };
+                        }
+                        acc[loan.member].count += 1;
+                        acc[loan.member].total += loan.principal;
+                        if (new Date(loan.createdDate) > new Date(acc[loan.member].lastDate)) {
+                          acc[loan.member].lastDate = loan.createdDate;
+                        }
+                        return acc;
+                      }, {})).sort((a, b) => b[1].total - a[1].total).map(([member, data]) => (
+                        <tr key={member} className="border-b border-gray-200 hover:bg-gray-50">
+                          <td className="px-4 py-3 font-semibold text-gray-900">{member}</td>
+                          <td className="px-4 py-3 text-center text-gray-700">{data.count}x</td>
+                          <td className="px-4 py-3 text-right font-bold text-teal-600">৳{data.total.toLocaleString()}</td>
+                          <td className="px-4 py-3 text-gray-600 text-xs">{new Date(data.lastDate).toLocaleDateString('bn-BD')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              )}
             </div>
           )}
 
