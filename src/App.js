@@ -7,23 +7,26 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
+  // Settings
+  const [monthlyContribution, setMonthlyContribution] = useState(1000);
+
   // Members State
   const [members, setMembers] = useState([
-    { id: 1, name: 'রহিম আহমেদ', contribution: 1000, status: 'paid', mobile: '01712345678' },
-    { id: 2, name: 'করিম খান', contribution: 1000, status: 'paid', mobile: '01812345678' },
-    { id: 3, name: 'ফাতিমা আক্তার', contribution: 1200, status: 'pending', mobile: '01912345678' },
-    { id: 4, name: 'সালিম মিয়া', contribution: 1000, status: 'paid', mobile: '01512345678' },
-    { id: 5, name: 'নাজমা বেগম', contribution: 1500, status: 'paid', mobile: '01612345678' },
-    { id: 6, name: 'হাসান মিয়া', contribution: 1000, status: 'paid', mobile: '01412345678' },
-    { id: 7, name: 'আয়শা খাতুন', contribution: 1000, status: 'pending', mobile: '01312345678' },
-    { id: 8, name: 'মুসা আহমেদ', contribution: 1000, status: 'paid', mobile: '01212345678' },
-    { id: 9, name: 'জামিলা বেগম', contribution: 1000, status: 'paid', mobile: '01112345678' },
-    { id: 10, name: 'আলী খান', contribution: 1000, status: 'paid', mobile: '01612345679' },
+    { id: 1, name: 'রহিম আহমেদ', status: 'paid', mobile: '01712345678' },
+    { id: 2, name: 'করিম খান', status: 'paid', mobile: '01812345678' },
+    { id: 3, name: 'ফাতিমা আক্তার', status: 'pending', mobile: '01912345678' },
+    { id: 4, name: 'সালিম মিয়া', status: 'paid', mobile: '01512345678' },
+    { id: 5, name: 'নাজমা বেগম', status: 'paid', mobile: '01612345678' },
+    { id: 6, name: 'হাসান মিয়া', status: 'paid', mobile: '01412345678' },
+    { id: 7, name: 'আয়শা খাতুন', status: 'pending', mobile: '01312345678' },
+    { id: 8, name: 'মুসা আহমেদ', status: 'paid', mobile: '01212345678' },
+    { id: 9, name: 'জামিলা বেগম', status: 'paid', mobile: '01112345678' },
+    { id: 10, name: 'আলী খান', status: 'paid', mobile: '01612345679' },
   ]);
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', mobile: '' });
   const [editingId, setEditingId] = useState(null);
-  const [editData, setEditData] = useState({ name: '', contribution: 0 });
+  const [editData, setEditData] = useState({ name: '', mobile: '' });
 
   const chartData = [
     { month: 'জানু', collection: 10000, expense: 500 },
@@ -63,7 +66,6 @@ function App() {
       id: Date.now(),
       name: newMember.name,
       mobile: newMember.mobile,
-      contribution: 1000,
       status: 'pending'
     }]);
     setNewMember({ name: '', mobile: '' });
@@ -72,12 +74,12 @@ function App() {
 
   const startEdit = (member) => {
     setEditingId(member.id);
-    setEditData({ name: member.name, contribution: member.contribution });
+    setEditData({ name: member.name, mobile: member.mobile });
   };
 
   const saveEdit = (id) => {
     setMembers(members.map(m =>
-      m.id === id ? { ...m, name: editData.name, contribution: editData.contribution } : m
+      m.id === id ? { ...m, name: editData.name, mobile: editData.mobile } : m
     ));
     setEditingId(null);
   };
@@ -95,7 +97,7 @@ function App() {
   };
 
   const paidCount = members.filter(m => m.status === 'paid').length;
-  const totalCollection = members.filter(m => m.status === 'paid').reduce((sum, m) => sum + m.contribution, 0);
+  const totalCollection = paidCount * monthlyContribution;
 
   if (!isLoggedIn) {
     return (
@@ -215,6 +217,22 @@ function App() {
                 ))}
               </div>
 
+              {/* Quick Stats */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-6">
+                  <p className="text-blue-900 font-semibold text-sm uppercase">সক্রিয় সদস্য</p>
+                  <p className="text-4xl font-black text-blue-600 mt-2">{members.length}</p>
+                </div>
+                <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-6">
+                  <p className="text-purple-900 font-semibold text-sm uppercase">পেমেন্ট পাওয়া</p>
+                  <p className="text-4xl font-black text-purple-600 mt-2">{paidCount}/{members.length}</p>
+                </div>
+                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-6">
+                  <p className="text-green-900 font-semibold text-sm uppercase">এই মাসের সংগ্রহ</p>
+                  <p className="text-4xl font-black text-green-600 mt-2">৳{totalCollection.toLocaleString()}</p>
+                </div>
+              </div>
+
               {/* Charts */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-lg transition">
@@ -248,22 +266,6 @@ function App() {
                       <Bar dataKey="expense" fill="#ef4444" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Quick Stats */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-6">
-                  <p className="text-blue-900 font-semibold text-sm uppercase">সক্রিয় সদস্য</p>
-                  <p className="text-4xl font-black text-blue-600 mt-2">{members.length}</p>
-                </div>
-                <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-6">
-                  <p className="text-purple-900 font-semibold text-sm uppercase">পেমেন্ট পাওয়া</p>
-                  <p className="text-4xl font-black text-purple-600 mt-2">{paidCount}/{members.length}</p>
-                </div>
-                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-6">
-                  <p className="text-green-900 font-semibold text-sm uppercase">এই মাসের সংগ্রহ</p>
-                  <p className="text-4xl font-black text-green-600 mt-2">৳{totalCollection.toLocaleString()}</p>
                 </div>
               </div>
             </div>
@@ -348,29 +350,31 @@ function App() {
                               member.name
                             )}
                           </td>
-                          <td className="px-6 py-4 text-gray-600">{member.mobile}</td>
-                          <td className="px-6 py-4 font-semibold text-gray-900">
+                          <td className="px-6 py-4 text-gray-600">
                             {editingId === member.id ? (
                               <input
-                                type="number"
-                                value={editData.contribution}
-                                onChange={(e) => setEditData({ ...editData, contribution: parseInt(e.target.value) })}
-                                className="w-24 px-3 py-2 rounded border border-indigo-500 focus:outline-none"
+                                type="tel"
+                                value={editData.mobile}
+                                onChange={(e) => setEditData({ ...editData, mobile: e.target.value })}
+                                className="w-full px-3 py-2 rounded border border-indigo-500 focus:outline-none"
                               />
                             ) : (
-                              `৳${member.contribution.toLocaleString()}`
+                              member.mobile
                             )}
                           </td>
+                          <td className="px-6 py-4 font-semibold text-gray-900">৳{monthlyContribution.toLocaleString()}</td>
                           <td className="px-6 py-4">
                             <button
                               onClick={() => toggleStatus(member.id)}
-                              className={`inline-block px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
-                                member.status === 'paid'
-                                  ? 'bg-green-200 text-green-800 hover:bg-green-300'
-                                  : 'bg-gray-300 text-gray-800 hover:bg-gray-400'
+                              className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer ${
+                                member.status === 'paid' ? 'bg-green-500' : 'bg-gray-300'
                               }`}
                             >
-                              {member.status === 'paid' ? '✓ পেমেন্ট' : '⏳ বাকি'}
+                              <span
+                                className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                                  member.status === 'paid' ? 'translate-x-7' : 'translate-x-1'
+                                }`}
+                              />
                             </button>
                           </td>
                           <td className="px-6 py-4 space-x-2 flex">
@@ -445,7 +449,31 @@ function App() {
             </div>
           )}
 
-          {(activeTab === 'expenses' || activeTab === 'reports' || activeTab === 'settings') && (
+          {activeTab === 'settings' && (
+            <div className="p-8 max-w-6xl mx-auto">
+              <h2 className="text-3xl font-bold text-gray-900 mb-6">⚙️ সেটিংস</h2>
+              <div className="bg-white rounded-xl border border-gray-200 p-8 shadow-sm">
+                <div className="mb-8">
+                  <label className="block text-lg font-semibold text-gray-900 mb-4">
+                    মাসিক অবদান রাশি
+                  </label>
+                  <p className="text-sm text-gray-600 mb-4">সব সদস্যের জন্য প্রতি মাসে দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
+                  <div className="flex items-center gap-4">
+                    <input
+                      type="number"
+                      value={monthlyContribution}
+                      onChange={(e) => setMonthlyContribution(parseInt(e.target.value) || 1000)}
+                      className="px-6 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-lg font-semibold w-32"
+                    />
+                    <span className="text-gray-700 font-medium">টাকা</span>
+                  </div>
+                  <p className="text-sm text-blue-600 mt-4">ন্যূনতম পেমেন্ট: ৳{monthlyContribution.toLocaleString()} × {members.length} সদস্য = ৳{(monthlyContribution * members.length).toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(activeTab === 'expenses' || activeTab === 'reports') && (
             <div className="p-8 max-w-6xl mx-auto">
               <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
                 <div className="text-6xl mb-4">🔄</div>
