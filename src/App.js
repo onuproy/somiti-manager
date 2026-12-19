@@ -490,9 +490,17 @@ function App() {
     return { totalInterest, totalAmount, monthlyKisti };
   };
 
+  const membersWithActiveLoan = new Set(loanRows.filter(l => l.status !== 'completed').map(l => l.memberId));
+  const eligibleMembers = members.filter(m => !membersWithActiveLoan.has(m.id));
+
   const createLoan = async () => {
     if (!loanForm.memberId || !loanForm.principal) {
       alert('দয়া করে সব তথ্য পূরণ করুন');
+      return;
+    }
+
+    if (membersWithActiveLoan.has(parseInt(loanForm.memberId))) {
+      alert('এই সদস্যের একটি লোন এখনো চলমান। আগের লোন পরিশোধ না হওয়া পর্যন্ত নতুন লোন নেওয়া যাবে না।');
       return;
     }
 
@@ -1125,10 +1133,13 @@ function App() {
                         className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                       >
                         <option value="">সদস্য বেছে নিন</option>
-                        {members.map(m => (
+                        {eligibleMembers.map(m => (
                           <option key={m.id} value={m.id}>{m.name}</option>
                         ))}
                       </select>
+                      {membersWithActiveLoan.size > 0 && (
+                        <p className="text-[11px] text-gray-500 mt-1">চলমান লোন থাকায় {membersWithActiveLoan.size} জন সদস্য তালিকায় নেই। লোন পরিশোধ হলে আবার আসবে।</p>
+                      )}
                     </div>
 
                     <div className="col-span-2">
