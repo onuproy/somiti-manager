@@ -712,8 +712,8 @@ function App() {
                           </div>
                         </div>
 
-                        {/* Installments List */}
-                        <p className="text-xs font-bold text-gray-900 mb-3">কিস্তি সংক্ষিপ্ত (ক্লিক করে চিহ্নিত করুন):</p>
+                        {/* Installments List - Table format */}
+                        <p className="text-xs font-bold text-gray-900 mb-3">কিস্তি সূচি (টগল করে পরিশোধ চিহ্নিত করুন):</p>
                         <div className="space-y-2">
                           {Array.from({ length: loan.totalInstallments }).map((_, idx) => {
                             const dueDate = new Date(loan.createdDate);
@@ -723,20 +723,42 @@ function App() {
                             return (
                               <div
                                 key={idx}
-                                onClick={() => {
-                                  if (isPaid) {
-                                    setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments - 1 } : l));
-                                  } else {
-                                    setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments + 1 } : l));
-                                  }
-                                }}
-                                className={`p-2 rounded-lg cursor-pointer transition text-xs font-semibold text-center ${
-                                  isPaid
-                                    ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                                    : 'bg-red-100 text-red-700 hover:bg-red-200'
-                                }`}
+                                className="flex items-center justify-between p-3 rounded-lg border border-gray-200 hover:bg-gray-50 transition"
                               >
-                                #{idx + 1} {dueDate.toLocaleDateString('bn-BD')} - ৳{loan.monthlyKisti.toLocaleString()}
+                                {/* Left: Installment Details */}
+                                <div className="flex-1">
+                                  <p className="text-xs font-bold text-gray-900">
+                                    #{idx + 1} - {dueDate.toLocaleDateString('bn-BD')}
+                                  </p>
+                                  <p className="text-xs text-gray-600 mt-1">৳{loan.monthlyKisti.toLocaleString()}</p>
+                                </div>
+
+                                {/* Right: Toggle Button */}
+                                <button
+                                  onClick={() => {
+                                    if (isPaid) {
+                                      setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments - 1 } : l));
+                                    } else {
+                                      setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments + 1 } : l));
+                                    }
+                                  }}
+                                  className={`ml-4 relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer flex-shrink-0 ${
+                                    isPaid ? 'bg-green-500' : 'bg-red-500'
+                                  }`}
+                                >
+                                  <span
+                                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                                      isPaid ? 'translate-x-7' : 'translate-x-1'
+                                    }`}
+                                  />
+                                </button>
+                                <span className={`ml-2 text-xs font-semibold px-2 py-1 rounded whitespace-nowrap ${
+                                  isPaid
+                                    ? 'bg-green-200 text-green-800'
+                                    : 'bg-red-200 text-red-800'
+                                }`}>
+                                  {isPaid ? '✓ পরিশোধ' : '✕ বাকি'}
+                                </span>
                               </div>
                             );
                           })}
