@@ -314,7 +314,7 @@ function App() {
                     key={idx}
                     className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-xl transform hover:-translate-y-1 transition duration-200 group"
                   >
-                    <div className={`bg-gradient-to-br ${kpi.gradient} w-12 h-12 rounded-lg flex items-center justify-center text-white text-xl mb-4 group-hover:scale-110 transition`}>
+                    <div className={`bg-gradient-to-br ${kpi.gradient} w-14 h-14 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition shadow-lg`}>
                       {kpi.icon}
                     </div>
                     <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
