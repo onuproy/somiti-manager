@@ -490,8 +490,8 @@ function App() {
                     key={member.id}
                     className={`rounded-xl border p-4 md:p-5 shadow-sm hover:shadow-md transition ${
                       member.status === 'paid'
-                        ? 'bg-white border-green-100'
-                        : 'bg-white border-orange-100'
+                        ? 'bg-green-50 border-green-100'
+                        : 'bg-orange-50 border-orange-100'
                     }`}
                   >
                     {/* Header */}
@@ -552,37 +552,14 @@ function App() {
                       </label>
                     </div>
 
-                    {/* Action Buttons - Edit/Save/Cancel only, NO Delete */}
-                    {editingId === member.id ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          onClick={() => saveEdit(member.id)}
-                          className="bg-green-600 text-white px-3 py-2 rounded-lg font-medium text-xs hover:bg-green-700 transition"
-                        >
-                          ✓ সংরক্ষণ
-                        </button>
-                        <button
-                          onClick={() => setEditingId(null)}
-                          className="bg-gray-300 text-gray-900 px-3 py-2 rounded-lg font-medium text-xs hover:bg-gray-400 transition"
-                        >
-                          ✕ বাতিল
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          onClick={() => setShowContributionHistory(member.id)}
-                          className="bg-teal-100 text-teal-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-teal-200 transition"
-                        >
-                          📊 ইতিহাস
-                        </button>
-                        <button
-                          onClick={() => startEdit(member)}
-                          className="bg-blue-100 text-blue-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-blue-200 transition"
-                        >
-                          ✏️ সম্পাদনা
-                        </button>
-                      </div>
+                    {/* Only show Contribution History button - NO Edit/Delete in Members tab */}
+                    {editingId !== member.id && (
+                      <button
+                        onClick={() => setShowContributionHistory(member.id)}
+                        className="w-full bg-teal-100 text-teal-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-teal-200 transition"
+                      >
+                        📊 অবদান ইতিহাস
+                      </button>
                     )}
                   </div>
                 ))}
