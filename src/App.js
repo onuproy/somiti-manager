@@ -1223,14 +1223,14 @@ function App() {
               {/* Add Expense Button */}
               <button
                 onClick={() => setShowExpenseForm(!showExpenseForm)}
-                className="mb-6 bg-gradient-to-r from-red-600 to-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                className="mb-6 bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
               >
                 ➕ নতুন খরচ যোগ করুন
               </button>
 
               {/* Add Expense Form */}
               {showExpenseForm && (
-                <div className="bg-white rounded-xl border-2 border-red-200 p-6 mb-8">
+                <div className="bg-white rounded-xl border-2 border-teal-200 p-6 mb-8">
                   <h3 className="text-lg font-bold text-gray-900 mb-4">নতুন খরচ রেকর্ড</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <input
@@ -1238,19 +1238,19 @@ function App() {
                       placeholder="খরচের বর্ণনা"
                       value={expenseForm.description}
                       onChange={(e) => setExpenseForm({...expenseForm, description: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                     <input
                       type="number"
                       placeholder="পরিমাণ (টাকা)"
                       value={expenseForm.amount}
                       onChange={(e) => setExpenseForm({...expenseForm, amount: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                     <select
                       value={expenseForm.category}
                       onChange={(e) => setExpenseForm({...expenseForm, category: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     >
                       <option>ভাড়া</option>
                       <option>ইউটিলিটি</option>
@@ -1262,7 +1262,7 @@ function App() {
                       type="date"
                       value={expenseForm.date}
                       onChange={(e) => setExpenseForm({...expenseForm, date: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
                   <div className="flex gap-3">
@@ -1274,7 +1274,7 @@ function App() {
                           setShowExpenseForm(false);
                         }
                       }}
-                      className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
@@ -1288,30 +1288,30 @@ function App() {
                 </div>
               )}
 
-              {/* Expense Summary */}
+              {/* Expense Summary - KPI Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div className="bg-gradient-to-br from-red-50 to-orange-50 rounded-xl border-2 border-red-200 p-6">
-                  <p className="text-sm text-gray-600 font-semibold mb-2">মোট খরচ</p>
-                  <p className="text-2xl md:text-3xl font-bold text-red-600">৳{expenses.reduce((s,e)=>s+e.amount,0).toLocaleString()}</p>
+                <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-xl border-2 border-teal-200 p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট খরচ</p>
+                  <p className="text-xl md:text-2xl font-bold text-teal-600">৳{expenses.reduce((s,e)=>s+e.amount,0).toLocaleString()}</p>
                   <p className="text-xs text-gray-500 mt-2">{expenses.length} টি রেকর্ড</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-orange-50 to-yellow-50 rounded-xl border-2 border-orange-200 p-6">
-                  <p className="text-sm text-gray-600 font-semibold mb-2">এই মাসের খরচ</p>
-                  <p className="text-2xl md:text-3xl font-bold text-orange-600">৳{expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0).toLocaleString()}</p>
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border-2 border-blue-200 p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">এই মাসের খরচ</p>
+                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0).toLocaleString()}</p>
                   <p className="text-xs text-gray-500 mt-2">চলমান মাস</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-yellow-50 to-amber-50 rounded-xl border-2 border-yellow-200 p-6">
-                  <p className="text-sm text-gray-600 font-semibold mb-2">গড় খরচ</p>
-                  <p className="text-2xl md:text-3xl font-bold text-yellow-600">৳{expenses.length > 0 ? Math.round(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length).toLocaleString() : 0}</p>
+                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">গড় খরচ</p>
+                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{expenses.length > 0 ? Math.round(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length).toLocaleString() : 0}</p>
                   <p className="text-xs text-gray-500 mt-2">প্রতি রেকর্ড</p>
                 </div>
               </div>
 
               {/* Expenses List */}
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
-                <div className="px-6 py-4 bg-gradient-to-r from-red-50 to-orange-50 border-b border-gray-200">
+                <div className="px-6 py-4 bg-gradient-to-r from-teal-50 to-cyan-50 border-b border-gray-200">
                   <h3 className="text-lg font-bold text-gray-900">📋 খরচের রেকর্ড</h3>
                 </div>
                 <div className="overflow-x-auto">
@@ -1335,7 +1335,7 @@ function App() {
                           <td className="px-6 py-3 text-center">
                             <button
                               onClick={() => setExpenses(expenses.filter(e=>e.id!==expense.id))}
-                              className="text-red-600 hover:text-red-800 font-semibold transition"
+                              className="text-teal-600 hover:text-teal-800 font-semibold transition"
                             >
                               ✕ মুছুন
                             </button>
