@@ -137,6 +137,17 @@ function App() {
   // Logout confirmation
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
+  // Contribution History
+  const [contributions, setContributions] = useState([
+    { id: 1, memberId: 1, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+    { id: 2, memberId: 2, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+    { id: 3, memberId: 3, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+    { id: 4, memberId: 4, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+    { id: 5, memberId: 5, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+  ]);
+  const [showContributionHistory, setShowContributionHistory] = useState(null);
+  const [contributionForm, setContributionForm] = useState({ month: '2026-01', amount: 15000, date: new Date().toISOString().split('T')[0] });
+
   // Session management
   useEffect(() => {
     if (isLoggedIn) {
@@ -472,121 +483,188 @@ function App() {
                 </div>
               )}
 
-              {/* Members Table */}
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 border-b border-gray-100">
-                      <tr>
-                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">ক্র</th>
-                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">নাম</th>
-                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">মোবাইল</th>
-                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">টাকা</th>
-                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">স্ট্যাটাস</th>
-                        <th className="px-3 py-3 text-left font-semibold text-gray-900">অ্যাকশন</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {members.map((member, index) => (
-                        <tr
-                          key={member.id}
-                          className={`border-b border-gray-200 hover:shadow-md transition ${
-                            member.status === 'paid' ? 'bg-green-50' : 'bg-red-50'
+              {/* Members Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                {members.map((member) => (
+                  <div
+                    key={member.id}
+                    className={`rounded-xl border-2 p-4 md:p-6 shadow-sm hover:shadow-lg transition ${
+                      member.status === 'paid'
+                        ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-300'
+                        : 'bg-gradient-to-br from-orange-50 to-yellow-50 border-orange-300'
+                    }`}
+                  >
+                    {/* Header */}
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex-1">
+                        {editingId === member.id ? (
+                          <input
+                            type="text"
+                            value={editData.name}
+                            onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                            className="w-full text-lg md:text-xl font-bold px-2 py-1 rounded border-2 border-teal-500 focus:outline-none mb-2"
+                          />
+                        ) : (
+                          <h3 className="text-lg md:text-xl font-bold text-gray-900">{member.name}</h3>
+                        )}
+                        {editingId === member.id ? (
+                          <input
+                            type="tel"
+                            value={editData.mobile}
+                            onChange={(e) => setEditData({ ...editData, mobile: e.target.value })}
+                            className="w-full text-sm px-2 py-1 rounded border-2 border-teal-500 focus:outline-none text-gray-600"
+                          />
+                        ) : (
+                          <p className="text-sm text-gray-600">☎️ {member.mobile}</p>
+                        )}
+                      </div>
+                      <span className={`text-2xl md:text-3xl font-bold px-3 py-1 rounded-lg ${
+                        member.status === 'paid'
+                          ? 'bg-green-200 text-green-700'
+                          : 'bg-orange-200 text-orange-700'
+                      }`}>
+                        {member.status === 'paid' ? '✓' : '⏳'}
+                      </span>
+                    </div>
+
+                    {/* Amount */}
+                    <div className="bg-white bg-opacity-70 rounded-lg p-3 md:p-4 mb-4">
+                      <p className="text-xs text-gray-600 mb-1">মাসিক অবদান</p>
+                      <p className="text-xl md:text-2xl font-bold text-teal-600">৳{monthlyContribution.toLocaleString()}</p>
+                      <p className="text-xs text-gray-500 mt-1">{member.status === 'paid' ? '✓ পেমেন্ট পেয়েছি' : '⏳ বাকি আছে'}</p>
+                    </div>
+
+                    {/* Status Toggle */}
+                    <div className="mb-4">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <button
+                          onClick={() => toggleStatus(member.id)}
+                          className={`relative inline-flex h-6 w-12 items-center rounded-full transition ${
+                            member.status === 'paid' ? 'bg-green-500' : 'bg-orange-500'
                           }`}
                         >
-                          <td className="px-3 py-3 font-bold text-gray-700 border-r border-gray-100">{index + 1}</td>
-                          <td className="px-3 py-3 font-medium text-gray-900 border-r border-gray-100 max-w-32 truncate">
-                            {editingId === member.id ? (
-                              <input
-                                type="text"
-                                value={editData.name}
-                                onChange={(e) => setEditData({ ...editData, name: e.target.value })}
-                                className="w-full px-3 py-2 rounded border border-indigo-500 focus:outline-none"
-                              />
-                            ) : (
-                              member.name
-                            )}
-                          </td>
-                          <td className="px-3 py-3 text-gray-600 border-r border-gray-100 text-xs">
-                            {editingId === member.id ? (
-                              <input
-                                type="tel"
-                                value={editData.mobile}
-                                onChange={(e) => setEditData({ ...editData, mobile: e.target.value })}
-                                className="w-full px-3 py-2 rounded border border-indigo-500 focus:outline-none"
-                              />
-                            ) : (
-                              member.mobile
-                            )}
-                          </td>
-                          <td className="px-3 py-3 font-semibold text-gray-900 border-r border-gray-100 text-xs">৳{monthlyContribution}</td>
-                          <td className="px-0 py-0 border-r border-gray-100">
-                            <div className="flex items-center h-full">
-                              <div className={`w-1 h-full ${
-                                member.status === 'paid' ? 'bg-green-500' : 'bg-red-500'
-                              }`}></div>
-                              <div className="flex items-center gap-1 px-2 py-3">
-                                <button
-                                  onClick={() => toggleStatus(member.id)}
-                                  className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer flex-shrink-0 ${
-                                    member.status === 'paid' ? 'bg-green-500' : 'bg-red-500'
-                                  }`}
-                                >
-                                  <span
-                                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                                      member.status === 'paid' ? 'translate-x-7' : 'translate-x-1'
-                                    }`}
-                                  />
-                                </button>
-                                <span className={`text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap ${
-                                  member.status === 'paid'
-                                    ? 'bg-green-200 text-green-800'
-                                    : 'bg-red-200 text-red-800'
-                                }`}>
-                                  {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'বাকি'}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-3 py-3 space-x-1 flex flex-wrap gap-1">
-                            {editingId === member.id ? (
-                              <>
-                                <button
-                                  onClick={() => saveEdit(member.id)}
-                                  className="text-green-600 hover:text-green-800 font-bold text-sm"
-                                >
-                                  ✓ সংরক্ষণ
-                                </button>
-                                <button
-                                  onClick={() => setEditingId(null)}
-                                  className="text-gray-600 hover:text-gray-800 font-bold text-sm"
-                                >
-                                  ✕ বাতিল
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  onClick={() => startEdit(member)}
-                                  className="text-blue-600 hover:text-blue-800 font-bold text-sm"
-                                >
-                                  ✏️ সম্পাদনা
-                                </button>
-                                <button
-                                  onClick={() => deleteMember(member.id)}
-                                  className="text-red-600 hover:text-red-800 font-bold text-sm"
-                                >
-                                  🗑️ মুছুন
-                                </button>
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                          <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                            member.status === 'paid' ? 'translate-x-6' : 'translate-x-0.5'
+                          }`}/>
+                        </button>
+                        <span className="text-sm font-semibold text-gray-700">
+                          {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'পেমেন্ট পেন্ডিং'}
+                        </span>
+                      </label>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="grid grid-cols-2 gap-2 mb-3">
+                      {editingId === member.id ? (
+                        <>
+                          <button
+                            onClick={() => saveEdit(member.id)}
+                            className="bg-gradient-to-r from-green-600 to-green-700 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
+                          >
+                            ✓ সংরক্ষণ
+                          </button>
+                          <button
+                            onClick={() => setEditingId(null)}
+                            className="bg-gray-300 hover:bg-gray-400 text-gray-900 px-3 py-2 rounded-lg font-medium text-xs transition"
+                          >
+                            ✕ বাতিল
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => startEdit(member)}
+                            className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
+                          >
+                            ✏️ সম্পাদনা
+                          </button>
+                          <button
+                            onClick={() => deleteMember(member.id)}
+                            className="bg-gradient-to-r from-red-600 to-red-700 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
+                          >
+                            🗑️ মুছুন
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {/* History Button */}
+                    {editingId !== member.id && (
+                      <button
+                        onClick={() => setShowContributionHistory(member.id)}
+                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
+                      >
+                        📊 অবদান ইতিহাস
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
+
+              {/* Contribution History Modal */}
+              {showContributionHistory && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                  <div className="bg-white rounded-xl border-2 border-teal-200 p-6 max-w-md w-full max-h-96 overflow-y-auto">
+                    <div className="flex justify-between items-center mb-4">
+                      <h3 className="text-lg font-bold text-gray-900">📊 অবদান ইতিহাস</h3>
+                      <button onClick={() => setShowContributionHistory(null)} className="text-gray-500 hover:text-gray-700 text-2xl">✕</button>
+                    </div>
+
+                    {/* Contribution List */}
+                    <div className="space-y-2 mb-4">
+                      {contributions.filter(c => c.memberId === showContributionHistory).map(c => (
+                        <div key={c.id} className="bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg p-3 flex justify-between items-center border border-teal-200">
+                          <div>
+                            <p className="font-semibold text-gray-900 text-sm">{new Date(c.date).toLocaleDateString('bn-BD')}</p>
+                            <p className="text-xs text-gray-600">{c.month}</p>
+                          </div>
+                          <p className="font-bold text-teal-600 text-sm">৳{c.amount.toLocaleString()}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Add New Contribution */}
+                    <div className="border-t pt-4">
+                      <h4 className="text-sm font-bold text-gray-900 mb-3">নতুন অবদান যোগ করুন</h4>
+                      <input
+                        type="month"
+                        value={contributionForm.month}
+                        onChange={(e) => setContributionForm({...contributionForm, month: e.target.value})}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                      <input
+                        type="number"
+                        value={contributionForm.amount}
+                        onChange={(e) => setContributionForm({...contributionForm, amount: parseInt(e.target.value)})}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        placeholder="পরিমাণ"
+                      />
+                      <input
+                        type="date"
+                        value={contributionForm.date}
+                        onChange={(e) => setContributionForm({...contributionForm, date: e.target.value})}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                      <button
+                        onClick={() => {
+                          setContributions([...contributions, {
+                            id: Math.max(...contributions.map(c => c.id), 0) + 1,
+                            memberId: showContributionHistory,
+                            month: contributionForm.month,
+                            amount: contributionForm.amount,
+                            date: contributionForm.date,
+                            status: 'paid'
+                          }]);
+                          setContributionForm({ month: '2026-01', amount: 15000, date: new Date().toISOString().split('T')[0] });
+                        }}
+                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
+                      >
+                        ✓ যোগ করুন
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
