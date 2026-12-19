@@ -323,7 +323,8 @@ function App() {
                       ↑ {(((kpi.value - kpi.prev) / kpi.prev) * 100).toFixed(0)}%
                     </div>
                   </div>
-                ))}
+                );
+                })}
               </div>
 
               {/* Quick Stats */}
@@ -662,14 +663,16 @@ function App() {
 
               {/* Loans Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-max">
-                {loans.map((loan) => (
+                {loans.map((loan) => {
+                  const isExpanded = expandedLoanId === loan.id;
+                  return (
                   <div
-                    key={loan.id}
+                    key={`loan-${loan.id}`}
                     className="bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg transition cursor-pointer"
                   >
                     {/* Card Header - Click to expand */}
                     <div
-                      onClick={() => setExpandedLoanId(expandedLoanId === loan.id ? null : loan.id)}
+                      onClick={() => setExpandedLoanId(isExpanded ? null : loan.id)}
                       className="p-4 hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition"
                     >
                       <div className="flex justify-between items-start mb-3">
@@ -693,12 +696,12 @@ function App() {
 
                       <div className="text-center">
                         <p className="text-sm font-bold text-gray-900">মাসিক: ৳{loan.monthlyKisti.toLocaleString()}</p>
-                        <p className="text-xs text-gray-600 mt-1">{expandedLoanId === loan.id ? '▲ বিস্তারিত দেখুন' : '▼ বিস্তারিত দেখুন'}</p>
+                        <p className="text-xs text-gray-600 mt-1">{isExpanded ? '▲ বিস্তারিত দেখুন' : '▼ বিস্তারিত দেখুন'}</p>
                       </div>
                     </div>
 
                     {/* Expanded Details */}
-                    {expandedLoanId === loan.id && (
+                    {isExpanded && (
                       <div className="border-t-2 border-gray-200 p-4 bg-gradient-to-b from-gray-50 to-white">
                         {/* Summary */}
                         <div className="grid grid-cols-2 gap-3 mb-4 pb-4 border-b border-gray-200">
