@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import './App.css';
 
 function App() {
@@ -1093,57 +1095,65 @@ function App() {
                   <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">📥 রপ্তানি</h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                    {/* Members Export */}
+                    {/* Members Export PDF */}
                     <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 p-6">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="text-2xl">👥</div>
                         <div>
                           <h4 className="font-bold text-gray-900">সদস্য তালিকা</h4>
-                          <p className="text-xs text-gray-600">Excel ফরম্যাট</p>
+                          <p className="text-xs text-gray-600">PDF ফরম্যাট</p>
                         </div>
                       </div>
                       <button
                         onClick={() => {
-                          const csv = 'নাম,মোবাইল,যোগদান,অবস্থা\n' + members.map(m => `${m.name},${m.mobile},${m.joinDate || 'N/A'},${m.status}`).join('\n');
-                          const link = document.createElement('a');
-                          link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-                          link.download = 'members_' + new Date().toLocaleDateString('bn-BD') + '.csv';
-                          link.click();
+                          const pdf = new jsPDF();
+                          pdf.text('সমিতি ম্যানেজার - সদস্য তালিকা', 20, 20);
+                          pdf.text(`তারিখ: ${new Date().toLocaleDateString('bn-BD')}`, 20, 30);
+                          let y = 45;
+                          pdf.setFontSize(10);
+                          pdf.text('নাম | মোবাইল | অবস্থা', 20, y);
+                          y += 10;
+                          members.forEach(m => {
+                            pdf.text(`${m.name} | ${m.mobile} | ${m.status}`, 20, y);
+                            y += 10;
+                            if (y > 270) { pdf.addPage(); y = 20; }
+                          });
+                          pdf.save('members_' + new Date().toLocaleDateString('bn-BD') + '.pdf');
                         }}
                         className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold transition"
                       >
-                        📥 Excel রপ্তানি করুন
+                        📄 PDF রপ্তানি করুন
                       </button>
                     </div>
 
-                    {/* Reports Export */}
+                    {/* Reports Export PDF */}
                     <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-6">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="text-2xl">📊</div>
                         <div>
                           <h4 className="font-bold text-gray-900">আর্থিক রিপোর্ট</h4>
-                          <p className="text-xs text-gray-600">সংগ্রহ এবং লোন</p>
+                          <p className="text-xs text-gray-600">সংগ্রহ ও লোন</p>
                         </div>
                       </div>
                       <button
                         onClick={() => {
-                          const report = `সমিতি ম্যানেজার - আর্থিক রিপোর্ট\nতারিখ: ${new Date().toLocaleDateString('bn-BD')}\n\n` +
-                            `মোট সংগ্রহ: ৳${transactions.reduce((s,t)=>s+t.amount,0).toLocaleString()}\n` +
-                            `সক্রিয় লোন: ৳${loans.filter(l=>l.status==='active').reduce((s,l)=>s+l.principal,0).toLocaleString()}\n` +
-                            `মোট সুদ: ৳${loans.reduce((s,l)=>{const i=l.principal*(l.interest/100)*(l.term/12);return s+i;},0).toLocaleString()}\n\n` +
-                            `সদস্য বিবরণ:\n${members.map(m=>`${m.name}: ৳${transactions.filter(t=>t.memberId===m.id).reduce((s,t)=>s+t.amount,0).toLocaleString()}`).join('\n')}`;
-                          const link = document.createElement('a');
-                          link.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(report);
-                          link.download = 'report_' + new Date().toLocaleDateString('bn-BD') + '.txt';
-                          link.click();
+                          const pdf = new jsPDF();
+                          pdf.text('সমিতি ম্যানেজার - আর্থিক রিপোর্ট', 20, 20);
+                          pdf.text(`তারিখ: ${new Date().toLocaleDateString('bn-BD')}`, 20, 30);
+                          pdf.setFontSize(10);
+                          pdf.text(`মোট সংগ্রহ: ৳${transactions.reduce((s,t)=>s+t.amount,0).toLocaleString()}`, 20, 50);
+                          pdf.text(`সক্রিয় লোন: ৳${loans.filter(l=>l.status==='active').reduce((s,l)=>s+l.principal,0).toLocaleString()}`, 20, 65);
+                          pdf.text(`মোট সুদ আয়: ৳${loans.reduce((s,l)=>{const i=l.principal*(l.interest/100)*(l.term/12);return s+i;},0).toLocaleString()}`, 20, 80);
+                          pdf.text(`সদস্য সংখ্যা: ${members.length}`, 20, 95);
+                          pdf.save('report_' + new Date().toLocaleDateString('bn-BD') + '.pdf');
                         }}
                         className="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-semibold transition"
                       >
-                        📥 রিপোর্ট রপ্তানি করুন
+                        📄 PDF রপ্তানি করুন
                       </button>
                     </div>
 
-                    {/* Loans Export */}
+                    {/* Loans Export PDF */}
                     <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-6">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="text-2xl">💰</div>
@@ -1154,18 +1164,24 @@ function App() {
                       </div>
                       <button
                         onClick={() => {
-                          const csv = 'সদস্য,মূল,সুদ %,মেয়াদ,মাসিক কিস্তি,অবস্থা\n' + loans.map(l => {
+                          const pdf = new jsPDF();
+                          pdf.text('সমিতি ম্যানেজার - লোন রেকর্ড', 20, 20);
+                          pdf.text(`তারিখ: ${new Date().toLocaleDateString('bn-BD')}`, 20, 30);
+                          let y = 45;
+                          pdf.setFontSize(9);
+                          pdf.text('সদস্য | মূল | সুদ | মাসিক কিস্তি', 20, y);
+                          y += 8;
+                          loans.forEach(l => {
                             const kisti = (l.principal + (l.principal * (l.interest/100) * (l.term/12))) / l.term;
-                            return `${l.member},${l.principal},${l.interest}%,${l.term} মাস,${kisti.toFixed(0)},${l.status}`;
-                          }).join('\n');
-                          const link = document.createElement('a');
-                          link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-                          link.download = 'loans_' + new Date().toLocaleDateString('bn-BD') + '.csv';
-                          link.click();
+                            pdf.text(`${l.member} | ৳${l.principal} | ${l.interest}% | ৳${kisti.toFixed(0)}`, 20, y);
+                            y += 8;
+                            if (y > 270) { pdf.addPage(); y = 20; }
+                          });
+                          pdf.save('loans_' + new Date().toLocaleDateString('bn-BD') + '.pdf');
                         }}
                         className="w-full bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition"
                       >
-                        📥 লোন রপ্তানি করুন
+                        📄 PDF রপ্তানি করুন
                       </button>
                     </div>
 
