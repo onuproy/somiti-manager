@@ -125,28 +125,44 @@ function App() {
   const [expandedLoanId, setExpandedLoanId] = useState(null);
   const [loanView, setLoanView] = useState('active'); // 'active' | 'completed' | 'history'
 
-  // Expenses State
-  const [expenses, setExpenses] = useState([
-    { id: 1, description: 'অফিস ভাড়া', amount: 5000, date: '2026-12-15', category: 'ভাড়া' },
-    { id: 2, description: 'বিদ্যুৎ বিল', amount: 2000, date: '2026-12-10', category: 'ইউটিলিটি' },
-    { id: 3, description: 'অডিট ফি', amount: 3000, date: '2026-12-05', category: 'পেশাদার' },
-  ]);
+  // Expenses State - with localStorage persistence
+  const [expenses, setExpenses] = useState(() => {
+    const saved = localStorage.getItem('expenses');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, description: 'অফিস ভাড়া', amount: 5000, date: '2026-12-15', category: 'ভাড়া' },
+      { id: 2, description: 'বিদ্যুৎ বিল', amount: 2000, date: '2026-12-10', category: 'ইউটিলিটি' },
+      { id: 3, description: 'অডিট ফি', amount: 3000, date: '2026-12-05', category: 'পেশাদার' },
+    ];
+  });
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
   const [showExpenseForm, setShowExpenseForm] = useState(false);
+
+  // Persist expenses to localStorage
+  useEffect(() => {
+    localStorage.setItem('expenses', JSON.stringify(expenses));
+  }, [expenses]);
 
   // Logout confirmation
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Contribution History
-  const [contributions, setContributions] = useState([
-    { id: 1, memberId: 1, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-    { id: 2, memberId: 2, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-    { id: 3, memberId: 3, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-    { id: 4, memberId: 4, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-    { id: 5, memberId: 5, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-  ]);
+  const [contributions, setContributions] = useState(() => {
+    const saved = localStorage.getItem('contributions');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, memberId: 1, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+      { id: 2, memberId: 2, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+      { id: 3, memberId: 3, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+      { id: 4, memberId: 4, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+      { id: 5, memberId: 5, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
+    ];
+  });
   const [showContributionHistory, setShowContributionHistory] = useState(null);
   const [contributionForm, setContributionForm] = useState({ month: '2026-01', amount: 15000, date: new Date().toISOString().split('T')[0] });
+
+  // Persist contributions to localStorage
+  useEffect(() => {
+    localStorage.setItem('contributions', JSON.stringify(contributions));
+  }, [contributions]);
 
   // Session management
   useEffect(() => {
@@ -1175,6 +1191,50 @@ function App() {
                     <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
                   )}
                   <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanTerms}</p>
+                </div>
+
+                {/* Member Management Section */}
+                <div className="mb-6 md:mb-8 pt-6 md:pt-8 border-t-2 border-gray-200">
+                  <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">👥 সদস্য পরিচালনা</h3>
+                  <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-gray-50 border-b border-gray-100">
+                          <tr>
+                            <th className="px-4 py-3 text-left font-semibold text-gray-900">নাম</th>
+                            <th className="px-4 py-3 text-left font-semibold text-gray-900">মোবাইল</th>
+                            <th className="px-4 py-3 text-left font-semibold text-gray-900">অ্যাকশন</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {members.map((member) => (
+                            <tr key={member.id} className="border-b border-gray-200 hover:bg-gray-50">
+                              <td className="px-4 py-3 font-medium text-gray-900">{member.name}</td>
+                              <td className="px-4 py-3 text-gray-600 text-xs">{member.mobile}</td>
+                              <td className="px-4 py-3 space-x-2 flex gap-2">
+                                <button
+                                  onClick={() => startEdit(member)}
+                                  className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-blue-700"
+                                >
+                                  ✏️ সম্পাদনা
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    if (window.confirm(`${member.name} কে মুছুন?`)) {
+                                      deleteMember(member.id);
+                                    }
+                                  }}
+                                  className="bg-red-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-red-700"
+                                >
+                                  🗑️ মুছুন
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Export Section */}
