@@ -14,9 +14,21 @@ const monthYearLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(
 const monthLongLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
   .toLocaleDateString('bn-BD', { month: 'long' });
 const taka = (n) => '৳' + Math.round(n).toLocaleString();
+const dhakaNow = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).reduce((a, p) => ({ ...a, [p.type]: p.value }), {});
+  return { date: parts.year + '-' + parts.month + '-' + parts.day, time: parts.hour + ':' + parts.minute };
+};
+const timeLabel = (t) => {
+  if (!t) return '—';
+  const [h, m] = t.split(':').map(Number);
+  const period = h < 12 ? 'সকাল' : h < 16 ? 'দুপুর' : h < 18 ? 'বিকাল' : 'সন্ধ্যা/রাত';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return period + ' ' + h12.toLocaleString('bn-BD') + ':' + String(m).padStart(2, '0').replace(/d/g, d => Number(d).toLocaleString('bn-BD'));
+};
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('bn-BD', { month: 'long' }));
 
-const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: r.amount, date: r.date, status: r.status });
+const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: r.amount, date: r.date, time: r.paid_time, status: r.status });
 const rowToExpense = (r) => ({ id: r.id, description: r.description, amount: r.amount, date: r.date, category: r.category });
 const rowToLoan = (r) => ({
   id: r.id,
@@ -172,6 +184,7 @@ function App() {
 
   const [selectedYear, setSelectedYear] = useState('সব');
   const [selectedMonth, setSelectedMonth] = useState('সব');
+  const [selectedTime, setSelectedTime] = useState('সব');
 
   const [loanRows, setLoanRows] = useState([]);
   const loans = loanRows.map(l => ({ ...l, member: members.find(m => m.id === l.memberId)?.name || 'অজানা সদস্য' }));
@@ -191,7 +204,7 @@ function App() {
 
   // Expenses State
   const [expenses, setExpenses] = useState([]);
-  const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
+  const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'অন্যান্য', date: dhakaNow().date });
   const [showExpenseForm, setShowExpenseForm] = useState(false);
 
   // Reset-everything confirmation
@@ -205,7 +218,7 @@ function App() {
   // Contribution History
   const [contributions, setContributions] = useState([]);
   const [showContributionHistory, setShowContributionHistory] = useState(null);
-  const [contributionForm, setContributionForm] = useState({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: new Date().toISOString().split('T')[0] });
+  const [contributionForm, setContributionForm] = useState({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: dhakaNow().date });
 
   // Load everything from Supabase once signed in
   useEffect(() => {
@@ -257,14 +270,16 @@ function App() {
       memberName: members.find(m => m.id === c.memberId)?.name || 'অজানা সদস্য',
       amount: c.amount,
       date: c.date,
+      time: c.time,
       ym: c.month,
       month: monthYearLabel(c.month),
     }))
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+    .sort((a, b) => ((a.date + (a.time || '')) < (b.date + (b.time || '')) ? 1 : -1));
   const reportYears = [...new Set([new Date().getFullYear().toString(), ...contributions.map(c => c.month.slice(0, 4))])].sort().reverse();
   const filteredTransactions = transactions.filter(t =>
     (selectedYear === 'সব' || t.ym.slice(0, 4) === selectedYear) &&
-    (selectedMonth === 'সব' || t.ym.slice(5, 7) === selectedMonth)
+    (selectedMonth === 'সব' || t.ym.slice(5, 7) === selectedMonth) &&
+    (selectedTime === 'সব' || (selectedTime === 'late' ? !!t.time && t.time > '20:00' : !!t.time && t.time <= '20:00'))
   );
 
   const saveSetting = async (key, value) => {
@@ -278,9 +293,10 @@ function App() {
       alert('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
       return;
     }
+    const now = dhakaNow();
     const { data, error } = await supabase
       .from('contributions')
-      .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, status: 'paid' })
+      .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, paid_time: now.time, status: 'paid' })
       .select()
       .single();
     if (error) {
@@ -288,7 +304,7 @@ function App() {
       return;
     }
     setContributions([...contributions, rowToContribution(data)]);
-    setContributionForm({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: new Date().toISOString().split('T')[0] });
+    setContributionForm({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: dhakaNow().date });
   };
 
   const addExpense = async () => {
@@ -307,7 +323,7 @@ function App() {
       return;
     }
     setExpenses([...expenses, rowToExpense(data)]);
-    setExpenseForm({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
+    setExpenseForm({ description: '', amount: '', category: 'অন্যান্য', date: dhakaNow().date });
     setShowExpenseForm(false);
   };
 
@@ -929,7 +945,7 @@ function App() {
                         onClick={() => setShowContributionHistory(member.id)}
                         className="w-full bg-teal-100 text-teal-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-teal-200 transition"
                       >
-                        📊 অবদান ইতিহাস
+                        📅 জমার তারিখ
                       </button>
                     )}
                   </div>
@@ -939,9 +955,9 @@ function App() {
               {/* Contribution History Modal */}
               {showContributionHistory && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                  <div className="bg-white rounded-xl border-2 border-teal-200 p-6 max-w-md w-full max-h-96 overflow-y-auto">
+                  <div className="bg-white rounded-xl border-2 border-teal-200 p-6 max-w-md w-full max-h-[85vh] overflow-y-auto">
                     <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold text-gray-900">📊 অবদান ইতিহাস</h3>
+                      <h3 className="text-lg font-bold text-gray-900">📅 জমার তারিখ</h3>
                       <button onClick={() => setShowContributionHistory(null)} className="text-gray-500 hover:text-gray-700 text-2xl">✕</button>
                     </div>
 
@@ -950,8 +966,8 @@ function App() {
                       {contributions.filter(c => c.memberId === showContributionHistory).map(c => (
                         <div key={c.id} className="bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg p-3 flex justify-between items-center border border-teal-200">
                           <div>
-                            <p className="font-semibold text-gray-900 text-sm">{new Date(c.date).toLocaleDateString('bn-BD')}</p>
-                            <p className="text-xs text-gray-600">{c.month}</p>
+                            <p className="font-semibold text-gray-900 text-sm">{new Date(c.date).toLocaleDateString('bn-BD')} · {timeLabel(c.time)}</p>
+                            <p className="text-xs text-gray-600">{monthYearLabel(c.month)}</p>
                           </div>
                           <p className="font-bold text-teal-600 text-sm">৳{c.amount.toLocaleString()}</p>
                         </div>
@@ -960,13 +976,15 @@ function App() {
 
                     {/* Add New Contribution */}
                     <div className="border-t pt-4">
-                      <h4 className="text-sm font-bold text-gray-900 mb-3">নতুন অবদান যোগ করুন</h4>
+                      <h4 className="text-sm font-bold text-gray-900 mb-3">নতুন জমা যোগ করুন</h4>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">কোন মাসের জমা</label>
                       <input
                         type="month"
                         value={contributionForm.month}
                         onChange={(e) => setContributionForm({...contributionForm, month: e.target.value})}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                       />
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">জমার পরিমাণ (টাকা)</label>
                       <input
                         type="number"
                         value={contributionForm.amount}
@@ -974,6 +992,7 @@ function App() {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                         placeholder="পরিমাণ"
                       />
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">জমার তারিখ <span className="font-normal text-gray-500">(সময় নিজে থেকেই বাংলাদেশ সময় অনুযায়ী যোগ হবে)</span></label>
                       <input
                         type="date"
                         value={contributionForm.date}
@@ -1359,6 +1378,15 @@ function App() {
                     <option key={name} value={String(i + 1).padStart(2, '0')}>{name}</option>
                   ))}
                 </select>
+                <select
+                  value={selectedTime}
+                  onChange={(e) => setSelectedTime(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="সব">সব সময়</option>
+                  <option value="early">রাত ৮টার মধ্যে জমা</option>
+                  <option value="late">রাত ৮টার পরে জমা (দেরি)</option>
+                </select>
               </div>
 
               {/* Member-wise Summary */}
@@ -1405,7 +1433,7 @@ function App() {
                           <ul className="text-xs space-y-1">
                             {memberTransactions.map((trans) => (
                               <li key={trans.id} className="text-gray-600 flex justify-between">
-                                <span>{trans.month} - ৳{trans.amount.toLocaleString()}</span>
+                                <span>{trans.month} - ৳{trans.amount.toLocaleString()} <span className="text-gray-400">({new Date(trans.date).toLocaleDateString('bn-BD')}, {timeLabel(trans.time)})</span></span>
                                 <span className="text-green-600 font-semibold">✓</span>
                               </li>
                             ))}
@@ -1429,7 +1457,8 @@ function App() {
                         <th className="px-4 py-3 text-center font-semibold text-gray-900 w-16">ক্রমিক</th>
                         <th className="px-4 py-3 text-left font-semibold text-gray-900">নাম</th>
                         <th className="px-4 py-3 text-left font-semibold text-gray-900">মাস</th>
-                        <th className="px-4 py-3 text-left font-semibold text-gray-900">তারিখ</th>
+                        <th className="px-4 py-3 text-left font-semibold text-gray-900">জমার তারিখ</th>
+                        <th className="px-4 py-3 text-left font-semibold text-gray-900">জমার সময়</th>
                         <th className="px-4 py-3 text-right font-semibold text-gray-900">পরিমাণ</th>
                       </tr>
                     </thead>
@@ -1439,7 +1468,8 @@ function App() {
                           <td className="px-4 py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
                           <td className="px-4 py-3 font-medium text-gray-900">{trans.memberName}</td>
                           <td className="px-4 py-3 text-gray-600">{trans.month}</td>
-                          <td className="px-4 py-3 text-gray-600 text-xs">{trans.date}</td>
+                          <td className="px-4 py-3 text-gray-600 text-xs">{new Date(trans.date).toLocaleDateString('bn-BD')}</td>
+                          <td className={`px-4 py-3 text-xs font-semibold ${trans.time && trans.time > '20:00' ? 'text-orange-600' : 'text-gray-600'}`}>{timeLabel(trans.time)}{trans.time && trans.time > '20:00' ? ' · দেরি' : ''}</td>
                           <td className="px-4 py-3 text-right font-bold text-gray-900">৳{trans.amount.toLocaleString()}</td>
                         </tr>
                       ))}
