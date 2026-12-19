@@ -114,6 +114,7 @@ function App() {
 
   // Expanded loan state
   const [expandedLoanId, setExpandedLoanId] = useState(null);
+  const [showCompletedLoans, setShowCompletedLoans] = useState(false);
 
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
@@ -554,6 +555,30 @@ function App() {
                 </button>
               </div>
 
+              {/* Active/Completed Toggle */}
+              <div className="flex gap-3 mb-6">
+                <button
+                  onClick={() => setShowCompletedLoans(false)}
+                  className={`px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition ${
+                    !showCompletedLoans
+                      ? 'bg-teal-600 text-white shadow-lg'
+                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  📋 সক্রিয় লোন ({loans.filter(l => l.status !== 'completed').length})
+                </button>
+                <button
+                  onClick={() => setShowCompletedLoans(true)}
+                  className={`px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition ${
+                    showCompletedLoans
+                      ? 'bg-green-600 text-white shadow-lg'
+                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  ✓ পরিশোধিত লোন ({loans.filter(l => l.status === 'completed').length})
+                </button>
+              </div>
+
               {/* Loan Form */}
               {showLoanForm && (
                 <div className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 mb-8 shadow-sm">
@@ -662,7 +687,7 @@ function App() {
 
               {/* Loans Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-min items-start">
-                {loans.map((loan) => (
+                {loans.filter(loan => showCompletedLoans ? loan.status === 'completed' : loan.status !== 'completed').map((loan) => (
                   <div
                     key={loan.id}
                     className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden transition cursor-pointer ${
