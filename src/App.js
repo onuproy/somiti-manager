@@ -576,7 +576,7 @@ function App() {
   const cashBalance = totalContributions + loanRepaid - loanDisbursed - totalExpenses;
 
   const kpis = [
-    { label: 'মোট সংগ্রহ', value: totalContributions, sub: `${contributions.length}টি অবদান রেকর্ড`, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
+    { label: 'মোট সংগ্রহ', value: totalContributions, sub: `${contributions.length}টি জমার রেকর্ড`, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
     { label: 'বকেয়া লোন', value: outstandingLoan, sub: `${activeLoanList.length}টি সক্রিয় লোন`, icon: '💳', gradient: 'from-orange-500 to-orange-600' },
     { label: 'মোট খরচ', value: totalExpenses, sub: `${expenses.length}টি খরচ`, icon: '📉', gradient: 'from-slate-500 to-slate-600' },
     { label: 'ব্যালেন্স', value: cashBalance, sub: 'সংগ্রহ + লোন ফেরত − লোন প্রদান − খরচ', icon: '✨', gradient: 'from-green-500 to-green-600' },
@@ -609,13 +609,13 @@ function App() {
         ['মোট সদস্য', String(members.length)],
         ['জমা হয়েছে', String(paidCount)],
         ['বকেয়া', String(members.length - paidCount)],
-        ['মাসিক অবদান', taka(monthlyContribution)],
+        ['মাসিক জমা', taka(monthlyContribution)],
       ]) +
       pdfTable('সদস্য তালিকা', [
         { label: 'ক্রমিক', align: 'center' },
         { label: 'নাম' },
         { label: 'মোবাইল' },
-        { label: 'মাসিক অবদান', align: 'right' },
+        { label: 'মাসিক জমা', align: 'right' },
         { label: 'অবস্থা', align: 'center' },
       ], members.map((m, i) => [
         String(i + 1),
@@ -1000,7 +1000,7 @@ function App() {
 
                     {/* Amount - Simplified */}
                     <div className="mb-3 pb-3 border-b border-gray-100">
-                      <p className="text-xs text-gray-500 mb-1">মাসিক অবদান</p>
+                      <p className="text-xs text-gray-500 mb-1">মাসিক জমা</p>
                       <p className="text-lg md:text-xl font-bold text-teal-600">৳{money(monthlyContribution)}</p>
                     </div>
 
@@ -1826,7 +1826,7 @@ function App() {
                 {/* Reset Section */}
                 <div className="pt-6 md:pt-8 border-t-2 border-gray-200">
                   <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">🧹 নতুন করে শুরু করুন</h3>
-                  <p className="text-sm text-gray-600 mb-4">ডেমো তথ্য থেকে মুক্ত হয়ে একদম ফ্রেশ সিস্টেম শুরু করতে চাইলে এখান থেকে সব মুছে ফেলুন। সদস্য, অবদান, লোন ও খরচ ডেটাবেজ থেকেও মুছে যাবে। এটি আর ফেরত আনা যাবে না।</p>
+                  <p className="text-sm text-gray-600 mb-4">ডেমো তথ্য থেকে মুক্ত হয়ে একদম ফ্রেশ সিস্টেম শুরু করতে চাইলে এখান থেকে সব মুছে ফেলুন। সদস্য, জমা, লোন ও খরচ ডেটাবেজ থেকেও মুছে যাবে। এটি আর ফেরত আনা যাবে না।</p>
                   <button
                     onClick={() => setShowResetConfirm(true)}
                     className="bg-gray-800 text-white px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-900 transition"
@@ -1973,7 +1973,7 @@ function App() {
                 <div className="text-center mb-5">
                   <div className="text-5xl mb-3">🧹</div>
                   <h2 className="text-xl font-bold text-gray-900 mb-2">সব তথ্য মুছে ফেলবেন?</h2>
-                  <p className="text-sm text-gray-600">সব সদস্য, অবদান, লোন ও খরচ স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে নিচে <span className="font-semibold text-gray-900">মুছে ফেলুন</span> লিখুন।</p>
+                  <p className="text-sm text-gray-600">সব সদস্য, জমা, লোন ও খরচ স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে নিচে <span className="font-semibold text-gray-900">মুছে ফেলুন</span> লিখুন।</p>
                 </div>
                 <input
                   type="text"
