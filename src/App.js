@@ -185,6 +185,9 @@ function App() {
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
   const [tempContribution, setTempContribution] = useState(1000);
   const [savedContribution, setSavedContribution] = useState(false);
+  const [monthlyStart, setMonthlyStart] = useState('');
+  const [tempMonthlyStart, setTempMonthlyStart] = useState('');
+  const [savedStart, setSavedStart] = useState(false);
   const [loanInterestRates, setLoanInterestRates] = useState('5,8,10,12,15');
   const [tempLoanInterestRates, setTempLoanInterestRates] = useState('5,8,10,12,15');
   const [savedInterestRates, setSavedInterestRates] = useState(false);
@@ -197,9 +200,11 @@ function App() {
   const [contributions, setContributions] = useState([]);
   // এই মাসের জমা আছে কি না, তা থেকেই পেমেন্ট স্ট্যাটাস নির্ধারিত হয়
   const currentMonth = dhakaNow().date.slice(0, 7);
+  // মাসিক জমা শুরুর মাসের আগে কাউকে 'বাকি' ধরা হয় না
+  const monthlyStarted = !monthlyStart || currentMonth >= monthlyStart;
   const members = memberRows.map(m => ({
     ...m,
-    status: contributions.some(c => c.memberId === m.id && c.month === currentMonth) ? 'paid' : 'pending',
+    status: contributions.some(c => c.memberId === m.id && c.month === currentMonth) ? 'paid' : (monthlyStarted ? 'pending' : 'notstarted'),
   }));
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', mobile: '' });
@@ -275,6 +280,10 @@ function App() {
         setMonthlyContribution(Number(cfg.monthly_contribution));
         setTempContribution(Number(cfg.monthly_contribution));
       }
+      if (cfg.monthly_start_month) {
+        setMonthlyStart(cfg.monthly_start_month);
+        setTempMonthlyStart(cfg.monthly_start_month);
+      }
       if (cfg.loan_interest_rates) {
         setLoanInterestRates(cfg.loan_interest_rates);
         setTempLoanInterestRates(cfg.loan_interest_rates);
@@ -342,6 +351,7 @@ function App() {
   const toggleStatus = async (id) => {
     const member = members.find(m => m.id === id);
     if (!member || savingContribution) return;
+    if (!monthlyStarted) return;
     if (contributions.some(c => c.memberId === id && c.month === currentMonth)) return;
     if (!window.confirm(member.name + '-এর এই মাসের ৳' + money(monthlyContribution) + ' জমা রেকর্ড করবেন? জমা একবার রেকর্ড হলে আর বন্ধ করা যাবে না।')) return;
     setSavingContribution(true);
@@ -609,7 +619,7 @@ function App() {
         m.name,
         m.mobile,
         taka(monthlyContribution),
-        m.status === 'paid' ? { t: 'পরিশোধিত', c: '#15803d' } : { t: 'বকেয়া', c: '#c2410c' },
+        m.status === 'paid' ? { t: 'পরিশোধিত', c: '#15803d' } : m.status === 'notstarted' ? { t: 'শুরু হয়নি', c: '#6b7280' } : { t: 'বকেয়া', c: '#c2410c' },
       ]));
     return exportPdf(`members_${isoDate}.pdf`, 'সদস্য তালিকা', body);
   });
@@ -655,7 +665,7 @@ function App() {
       ], members.map((m, i) => [
         String(i + 1),
         m.name,
-        m.status === 'paid' ? { t: 'পরিশোধিত', c: '#15803d' } : { t: 'বকেয়া', c: '#c2410c' },
+        m.status === 'paid' ? { t: 'পরিশোধিত', c: '#15803d' } : m.status === 'notstarted' ? { t: 'শুরু হয়নি', c: '#6b7280' } : { t: 'বকেয়া', c: '#c2410c' },
       ]));
     return exportPdf(`financial_report_${isoDate}.pdf`, 'আর্থিক রিপোর্ট', body);
   });
@@ -902,7 +912,9 @@ function App() {
                     <span className={PILL}>📅 {monthYearLabel(currentMonth)}</span>
                     <span className={PILL}>মোট: {members.length} জন</span>
                     <span className={PILL_GREEN}>জমা হয়েছে: {paidCount}</span>
-                    <span className={PILL_AMBER}>বকেয়া: {members.length - paidCount}</span>
+                    {monthlyStarted
+                      ? <span className={PILL_AMBER}>বকেয়া: {members.length - paidCount}</span>
+                      : <span className={PILL_AMBER}>মাসিক জমা শুরু: {monthYearLabel(monthlyStart)}</span>}
                   </div>
                 </div>
                 <button
@@ -950,7 +962,9 @@ function App() {
                     className={`rounded-xl border p-3 md:p-5 shadow-sm hover:shadow-md transition ${
                       member.status === 'paid'
                         ? 'bg-green-50 border-green-100'
-                        : 'bg-orange-50 border-orange-100'
+                        : member.status === 'notstarted'
+                          ? 'bg-gray-50 border-gray-200'
+                          : 'bg-orange-50 border-orange-100'
                     }`}
                   >
                     {/* Header */}
@@ -980,9 +994,11 @@ function App() {
                       <span className={`text-sm font-bold px-2 py-1 rounded ${
                         member.status === 'paid'
                           ? 'bg-green-100 text-green-700'
-                          : 'bg-orange-100 text-orange-700'
+                          : member.status === 'notstarted'
+                            ? 'bg-gray-100 text-gray-500'
+                            : 'bg-orange-100 text-orange-700'
                       }`}>
-                        {member.status === 'paid' ? '✓' : '⏳'}
+                        {member.status === 'paid' ? '✓' : member.status === 'notstarted' ? '–' : '⏳'}
                       </span>
                     </div>
 
@@ -997,10 +1013,10 @@ function App() {
                       <label className="flex items-center gap-2 cursor-pointer">
                         <button
                           onClick={() => toggleStatus(member.id)}
-                          disabled={savingContribution || member.status === 'paid'}
-                          title={member.status === 'paid' ? 'এই মাসের জমা রেকর্ড হয়ে গেছে, লক করা' : 'চাপলে এই মাসের জমা রেকর্ড হবে'}
+                          disabled={savingContribution || member.status !== 'pending'}
+                          title={member.status === 'paid' ? 'এই মাসের জমা রেকর্ড হয়ে গেছে, লক করা' : member.status === 'notstarted' ? 'মাসিক জমা এখনো শুরু হয়নি' : 'চাপলে এই মাসের জমা রেকর্ড হবে'}
                           className={`relative inline-flex h-5 w-10 items-center rounded-full transition ${
-                            member.status === 'paid' ? 'bg-green-400 cursor-not-allowed' : 'bg-orange-300 cursor-pointer'
+                            member.status === 'paid' ? 'bg-green-400 cursor-not-allowed' : member.status === 'notstarted' ? 'bg-gray-300 cursor-not-allowed' : 'bg-orange-300 cursor-pointer'
                           } ${savingContribution ? 'opacity-60' : ''}`}
                         >
                           <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
@@ -1008,7 +1024,7 @@ function App() {
                           }`}/>
                         </button>
                         <span className="text-xs font-medium text-gray-700">
-                          {member.status === 'paid' ? '🔒 জমা হয়েছে' : 'পেন্ডিং'}
+                          {member.status === 'paid' ? '🔒 জমা হয়েছে' : member.status === 'notstarted' ? 'মাসিক জমা শুরু হয়নি' : 'পেন্ডিং'}
                         </span>
                       </label>
                     </div>
@@ -1497,9 +1513,9 @@ function App() {
                           <p className="text-sm text-gray-600">{member.mobile}</p>
                         </div>
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                          member.status === 'paid' ? 'bg-green-100 text-green-700' : member.status === 'notstarted' ? 'bg-gray-100 text-gray-500' : 'bg-orange-100 text-orange-700'
                         }`}>
-                          {member.status === 'paid' ? '✓ জমা হয়েছে' : '✕ বাকি'}
+                          {member.status === 'paid' ? '✓ জমা হয়েছে' : member.status === 'notstarted' ? 'শুরু হয়নি' : '✕ বাকি'}
                         </span>
                       </div>
 
@@ -1606,6 +1622,39 @@ function App() {
                     <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
                   )}
                   <p className="text-sm text-blue-600 mt-4">মোট প্রত্যাশিত: ৳{money(monthlyContribution)} × {members.length} সদস্য = ৳{money((monthlyContribution * members.length))}</p>
+                </div>
+
+                {/* Monthly start month */}
+                <div className="mb-6 md:mb-8">
+                  <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
+                    মাসিক জমা শুরুর মাস
+                  </label>
+                  <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">এই মাসের আগে কাউকে "বাকি" দেখানো হবে না। ফাঁকা রাখলে প্রতি মাসেই জমা ধরা হবে।</p>
+                  <div className="flex flex-wrap items-center gap-2 md:gap-3">
+                    <input
+                      type="month"
+                      value={tempMonthlyStart}
+                      onChange={(e) => setTempMonthlyStart(e.target.value)}
+                      className="h-9 px-3 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                    <button
+                      onClick={() => {
+                        setMonthlyStart(tempMonthlyStart);
+                        saveSetting('monthly_start_month', tempMonthlyStart);
+                        setSavedStart(true);
+                        setTimeout(() => setSavedStart(false), 2000);
+                      }}
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 h-9 rounded-lg font-medium text-sm hover:shadow-lg transition"
+                    >
+                      ✓ সংরক্ষণ করুন
+                    </button>
+                  </div>
+                  {savedStart && (
+                    <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
+                  )}
+                  {monthlyStart && (
+                    <p className="text-sm text-blue-600 mt-3">মাসিক জমা শুরু: {monthYearLabel(monthlyStart)}</p>
+                  )}
                 </div>
 
                 {/* Loan Interest Rates */}
