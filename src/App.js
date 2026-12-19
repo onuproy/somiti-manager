@@ -404,7 +404,7 @@ function App() {
                 </div>
                 <button
                   onClick={() => setShowAddMember(!showAddMember)}
-                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold text-sm md:text-base hover:shadow-lg transition whitespace-nowrap"
+                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-4 py-2 rounded-lg font-medium text-sm text-sm md:text-base hover:shadow-lg transition whitespace-nowrap"
                 >
                   {showAddMember ? '✕ বাতিল' : '+ নতুন সদস্য'}
                 </button>
@@ -563,7 +563,7 @@ function App() {
                 <h2 className="text-2xl md:text-3xl font-bold text-gray-900">💳 লোন ব্যবস্থাপনা</h2>
                 <button
                   onClick={() => setShowLoanForm(!showLoanForm)}
-                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold hover:shadow-lg transition text-sm md:text-base"
+                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition text-sm md:text-base"
                 >
                   + নতুন লোন
                 </button>
@@ -573,7 +573,7 @@ function App() {
               <div className="flex gap-2 md:gap-3 mb-6 flex-wrap">
                 <button
                   onClick={() => setLoanView('active')}
-                  className={`px-3 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition text-sm md:text-base ${
+                  className={`px-3 md:px-4 py-2 rounded-lg font-medium text-sm transition text-sm md:text-base ${
                     loanView === 'active'
                       ? 'bg-teal-600 text-white shadow-lg'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -583,7 +583,7 @@ function App() {
                 </button>
                 <button
                   onClick={() => setLoanView('completed')}
-                  className={`px-3 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition text-sm md:text-base ${
+                  className={`px-3 md:px-4 py-2 rounded-lg font-medium text-sm transition text-sm md:text-base ${
                     loanView === 'completed'
                       ? 'bg-green-600 text-white shadow-lg'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -593,7 +593,7 @@ function App() {
                 </button>
                 <button
                   onClick={() => setLoanView('history')}
-                  className={`px-3 md:px-6 py-2 md:py-3 rounded-lg font-semibold transition text-sm md:text-base ${
+                  className={`px-3 md:px-4 py-2 rounded-lg font-medium text-sm transition text-sm md:text-base ${
                     loanView === 'history'
                       ? 'bg-blue-600 text-white shadow-lg'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -1031,7 +1031,7 @@ function App() {
                         setSavedContribution(true);
                         setTimeout(() => setSavedContribution(false), 2000);
                       }}
-                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
@@ -1061,7 +1061,7 @@ function App() {
                         setSavedInterestRates(true);
                         setTimeout(() => setSavedInterestRates(false), 2000);
                       }}
-                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
@@ -1091,7 +1091,7 @@ function App() {
                         setSavedTerms(true);
                         setTimeout(() => setSavedTerms(false), 2000);
                       }}
-                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
@@ -1226,7 +1226,7 @@ function App() {
               {/* Add Expense Button */}
               <button
                 onClick={() => setShowExpenseForm(!showExpenseForm)}
-                className="mb-6 bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                className="mb-6 bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
               >
                 ➕ নতুন খরচ যোগ করুন
               </button>
@@ -1277,13 +1277,13 @@ function App() {
                           setShowExpenseForm(false);
                         }
                       }}
-                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
                     <button
                       onClick={() => setShowExpenseForm(false)}
-                      className="bg-gray-300 hover:bg-gray-400 text-gray-900 px-6 py-2 rounded-lg font-semibold transition"
+                      className="bg-gray-300 hover:bg-gray-400 text-gray-900 px-4 py-2 rounded-lg text-sm font-semibold transition"
                     >
                       ✕ বাতিল করুন
                     </button>
@@ -1361,10 +1361,10 @@ function App() {
                   <h2 className="text-2xl font-bold bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent mb-2">লগআউট করবেন?</h2>
                   <p className="text-gray-600 text-sm md:text-base">আপনি কি নিশ্চিত যে লগআউট করতে চান?</p>
                 </div>
-                <div className="flex gap-4">
+                <div className="flex flex-col gap-3 w-80">
                   <button
                     onClick={() => setShowLogoutConfirm(false)}
-                    className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-900 px-4 py-3 rounded-lg font-semibold transition border border-gray-300"
+                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-900 px-4 py-2 rounded-lg font-medium transition border border-gray-300 text-sm"
                   >
                     ✕ বাতিল করুন
                   </button>
@@ -1373,7 +1373,7 @@ function App() {
                       setShowLogoutConfirm(false);
                       setIsLoggedIn(false);
                     }}
-                    className="flex-1 bg-gradient-to-r from-teal-600 to-cyan-500 hover:shadow-lg text-white px-4 py-3 rounded-lg font-semibold transition"
+                    className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 hover:shadow-lg text-white px-4 py-2 rounded-lg font-medium transition text-sm"
                   >
                     ✓ লগআউট করুন
                   </button>
