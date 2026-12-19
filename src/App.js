@@ -338,38 +338,25 @@ function App() {
     setContributionForm({ month: dhakaNow().date.slice(0, 7), amount: monthlyContribution, date: dhakaNow().date });
   };
 
-  // টগল: চালু করলে এই মাসের জমা (সময়সহ) রেকর্ড হয়, বন্ধ করলে সেই জমা মুছে যায়
+  // টগল: চালু করলে এই মাসের জমা (সময়সহ) রেকর্ড হয়। জমা একবার হলে আর মুছে ফেলা বা বন্ধ করা যায় না
   const toggleStatus = async (id) => {
     const member = members.find(m => m.id === id);
     if (!member || savingContribution) return;
-    const existing = contributions.filter(c => c.memberId === id && c.month === currentMonth);
+    if (contributions.some(c => c.memberId === id && c.month === currentMonth)) return;
+    if (!window.confirm(member.name + '-এর এই মাসের ৳' + money(monthlyContribution) + ' জমা রেকর্ড করবেন? জমা একবার রেকর্ড হলে আর বন্ধ করা যাবে না।')) return;
     setSavingContribution(true);
-    if (existing.length === 0) {
-      const now = dhakaNow();
-      const { data, error } = await supabase
-        .from('contributions')
-        .insert({ member_id: id, month: currentMonth, amount: monthlyContribution, date: now.date, paid_time: now.time, status: 'paid' })
-        .select()
-        .single();
-      setSavingContribution(false);
-      if (error) {
-        alert('জমা রেকর্ড করা যায়নি: ' + error.message);
-        return;
-      }
-      setContributions([...contributions, rowToContribution(data)]);
-    } else {
-      if (!window.confirm(member.name + '-এর এই মাসের জমা মুছে ফেলবেন? এতে মোট সংগ্রহও কমবে।')) {
-        setSavingContribution(false);
-        return;
-      }
-      const { error } = await supabase.from('contributions').delete().eq('member_id', id).eq('month', currentMonth);
-      setSavingContribution(false);
-      if (error) {
-        alert('জমা মুছে ফেলা যায়নি: ' + error.message);
-        return;
-      }
-      setContributions(contributions.filter(c => !(c.memberId === id && c.month === currentMonth)));
+    const now = dhakaNow();
+    const { data, error } = await supabase
+      .from('contributions')
+      .insert({ member_id: id, month: currentMonth, amount: monthlyContribution, date: now.date, paid_time: now.time, status: 'paid' })
+      .select()
+      .single();
+    setSavingContribution(false);
+    if (error) {
+      alert(error.code === '23505' ? 'এই মাসের জমা আগেই রেকর্ড করা হয়েছে' : 'জমা রেকর্ড করা যায়নি: ' + error.message);
+      return;
     }
+    setContributions([...contributions, rowToContribution(data)]);
   };
 
   const addExpense = async () => {
@@ -912,6 +899,7 @@ function App() {
                 <div>
                   <h2 className="text-xl md:text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
                   <div className="flex flex-wrap gap-2 mt-2">
+                    <span className={PILL}>📅 {monthYearLabel(currentMonth)}</span>
                     <span className={PILL}>মোট: {members.length} জন</span>
                     <span className={PILL_GREEN}>জমা হয়েছে: {paidCount}</span>
                     <span className={PILL_AMBER}>বকেয়া: {members.length - paidCount}</span>
@@ -1009,9 +997,10 @@ function App() {
                       <label className="flex items-center gap-2 cursor-pointer">
                         <button
                           onClick={() => toggleStatus(member.id)}
-                          disabled={savingContribution}
+                          disabled={savingContribution || member.status === 'paid'}
+                          title={member.status === 'paid' ? 'এই মাসের জমা রেকর্ড হয়ে গেছে, লক করা' : 'চাপলে এই মাসের জমা রেকর্ড হবে'}
                           className={`relative inline-flex h-5 w-10 items-center rounded-full transition ${
-                            member.status === 'paid' ? 'bg-green-400' : 'bg-orange-300'
+                            member.status === 'paid' ? 'bg-green-400 cursor-not-allowed' : 'bg-orange-300 cursor-pointer'
                           } ${savingContribution ? 'opacity-60' : ''}`}
                         >
                           <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
@@ -1019,7 +1008,7 @@ function App() {
                           }`}/>
                         </button>
                         <span className="text-xs font-medium text-gray-700">
-                          {member.status === 'paid' ? 'জমা হয়েছে' : 'পেন্ডিং'}
+                          {member.status === 'paid' ? '🔒 জমা হয়েছে' : 'পেন্ডিং'}
                         </span>
                       </label>
                     </div>
