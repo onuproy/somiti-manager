@@ -323,8 +323,7 @@ function App() {
                       ↑ {(((kpi.value - kpi.prev) / kpi.prev) * 100).toFixed(0)}%
                     </div>
                   </div>
-                );
-                })}
+                ))}
               </div>
 
               {/* Quick Stats */}
