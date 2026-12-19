@@ -665,14 +665,14 @@ function App() {
                 {loans.map((loan) => (
                   <div
                     key={loan.id}
-                    className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg transition cursor-pointer ${
-                      expandedLoanId === loan.id ? '' : 'h-64'
+                    className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition cursor-pointer ${
+                      expandedLoanId === loan.id ? '' : 'h-56'
                     }`}
                   >
                     {/* Card Header - Click to expand */}
                     <div
                       onClick={() => setExpandedLoanId(expandedLoanId === loan.id ? null : loan.id)}
-                      className="p-4 hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition"
+                      className="p-4 transition"
                     >
                       <div className="flex justify-between items-start mb-3">
                         <div>
