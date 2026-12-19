@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import './App.css';
 
 function App() {
@@ -7,10 +7,27 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
+  // Members State
+  const [members, setMembers] = useState([
+    { id: 1, name: 'রহিম আহমেদ', contribution: 1000, status: 'paid', mobile: '01712345678' },
+    { id: 2, name: 'করিম খান', contribution: 1000, status: 'paid', mobile: '01812345678' },
+    { id: 3, name: 'ফাতিমা আক্তার', contribution: 1000, status: 'pending', mobile: '01912345678' },
+    { id: 4, name: 'সালিম মিয়া', contribution: 1000, status: 'paid', mobile: '01512345678' },
+    { id: 5, name: 'নাজমা বেগম', contribution: 1000, status: 'paid', mobile: '01612345678' },
+    { id: 6, name: 'হাসান মিয়া', contribution: 1000, status: 'paid', mobile: '01412345678' },
+    { id: 7, name: 'আয়শা খাতুন', contribution: 1000, status: 'pending', mobile: '01312345678' },
+    { id: 8, name: 'মুসা আহমেদ', contribution: 1000, status: 'paid', mobile: '01212345678' },
+    { id: 9, name: 'জামিলা বেগম', contribution: 1000, status: 'paid', mobile: '01112345678' },
+    { id: 10, name: 'আলী খান', contribution: 1000, status: 'paid', mobile: '01612345679' },
+  ]);
+  const [showAddMember, setShowAddMember] = useState(false);
+  const [newMember, setNewMember] = useState({ name: '', mobile: '' });
+  const [editingId, setEditingId] = useState(null);
+
   const chartData = [
-    { month: 'জানু', collection: 10000, expense: 500, loan: 5000 },
-    { month: 'ফেব', collection: 12000, expense: 600, loan: 6000 },
-    { month: 'মার্চ', collection: 15000, expense: 700, loan: 7500 },
+    { month: 'জানু', collection: 10000, expense: 500 },
+    { month: 'ফেব', collection: 12000, expense: 600 },
+    { month: 'মার্চ', collection: 15000, expense: 700 },
   ];
 
   const kpis = [
@@ -18,14 +35,6 @@ function App() {
     { label: 'বকেয়া লোন', value: 50000, prev: 40000, icon: '💳', gradient: 'from-orange-500 to-orange-600' },
     { label: 'মোট খরচ', value: 5000, prev: 6000, icon: '📉', gradient: 'from-red-500 to-red-600' },
     { label: 'ব্যালেন্স', value: 95000, prev: 54000, icon: '✨', gradient: 'from-green-500 to-green-600' },
-  ];
-
-  const members = [
-    { id: 1, name: 'রহিম আহমেদ', contribution: 1000, status: 'paid', mobile: '01712345678' },
-    { id: 2, name: 'করিম খান', contribution: 1000, status: 'paid', mobile: '01812345678' },
-    { id: 3, name: 'ফাতিমা আক্তার', contribution: 1000, status: 'pending', mobile: '01912345678' },
-    { id: 4, name: 'সালিম মিয়া', contribution: 1000, status: 'paid', mobile: '01512345678' },
-    { id: 5, name: 'নাজমা বেগম', contribution: 1000, status: 'paid', mobile: '01612345678' },
   ];
 
   const loans = [
@@ -42,6 +51,38 @@ function App() {
     { id: 'reports', label: 'রিপোর্ট', icon: '📋' },
     { id: 'settings', label: 'সেটিংস', icon: '⚙️' },
   ];
+
+  // Members Functions
+  const addMember = () => {
+    if (!newMember.name || !newMember.mobile) {
+      alert('দয়া করে সব তথ্য পূরণ করুন');
+      return;
+    }
+    setMembers([...members, {
+      id: Date.now(),
+      name: newMember.name,
+      mobile: newMember.mobile,
+      contribution: 1000,
+      status: 'pending'
+    }]);
+    setNewMember({ name: '', mobile: '' });
+    setShowAddMember(false);
+  };
+
+  const deleteMember = (id) => {
+    if (window.confirm('সদস্য মুছে ফেলতে চান?')) {
+      setMembers(members.filter(m => m.id !== id));
+    }
+  };
+
+  const toggleStatus = (id) => {
+    setMembers(members.map(m =>
+      m.id === id ? { ...m, status: m.status === 'paid' ? 'pending' : 'paid' } : m
+    ));
+  };
+
+  const paidCount = members.filter(m => m.status === 'paid').length;
+  const totalCollection = members.filter(m => m.status === 'paid').length * 1000;
 
   if (!isLoggedIn) {
     return (
@@ -201,15 +242,15 @@ function App() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-6">
                   <p className="text-blue-900 font-semibold text-sm uppercase">সক্রিয় সদস্য</p>
-                  <p className="text-4xl font-black text-blue-600 mt-2">১০</p>
+                  <p className="text-4xl font-black text-blue-600 mt-2">{members.length}</p>
                 </div>
                 <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-6">
-                  <p className="text-purple-900 font-semibold text-sm uppercase">চলমান লোন</p>
-                  <p className="text-4xl font-black text-purple-600 mt-2">৳১০০K</p>
+                  <p className="text-purple-900 font-semibold text-sm uppercase">পেমেন্ট পাওয়া</p>
+                  <p className="text-4xl font-black text-purple-600 mt-2">{paidCount}/{members.length}</p>
                 </div>
                 <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-6">
                   <p className="text-green-900 font-semibold text-sm uppercase">এই মাসের সংগ্রহ</p>
-                  <p className="text-4xl font-black text-green-600 mt-2">৳১৫K</p>
+                  <p className="text-4xl font-black text-green-600 mt-2">৳{totalCollection.toLocaleString()}</p>
                 </div>
               </div>
             </div>
@@ -217,7 +258,49 @@ function App() {
 
           {activeTab === 'members' && (
             <div className="p-8 max-w-6xl mx-auto">
-              <h2 className="text-3xl font-bold text-gray-900 mb-6">👥 সদস্য ব্যবস্থাপনা</h2>
+              <div className="flex items-center justify-between mb-8">
+                <div>
+                  <h2 className="text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
+                  <p className="text-gray-600 mt-2">মোট সদস্য: {members.length} | পেমেন্ট পাওয়া: {paidCount}</p>
+                </div>
+                <button
+                  onClick={() => setShowAddMember(!showAddMember)}
+                  className="bg-gradient-to-r from-indigo-600 to-pink-600 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                >
+                  {showAddMember ? '✕ বাতিল' : '+ নতুন সদস্য'}
+                </button>
+              </div>
+
+              {/* Add Member Form */}
+              {showAddMember && (
+                <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-lg">
+                  <h3 className="text-lg font-bold text-gray-900 mb-4">নতুন সদস্য যোগ করুন</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input
+                      type="text"
+                      placeholder="সদস্যের নাম"
+                      value={newMember.name}
+                      onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
+                      className="px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <input
+                      type="tel"
+                      placeholder="মোবাইল নম্বর"
+                      value={newMember.mobile}
+                      onChange={(e) => setNewMember({ ...newMember, mobile: e.target.value })}
+                      className="px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <button
+                    onClick={addMember}
+                    className="mt-4 w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                  >
+                    ✓ সদস্য যোগ করুন
+                  </button>
+                </div>
+              )}
+
+              {/* Members Table */}
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -227,6 +310,7 @@ function App() {
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">মোবাইল</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">অবদান</th>
                         <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">স্ট্যাটাস</th>
+                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">অ্যাকশন</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -234,13 +318,26 @@ function App() {
                         <tr key={member.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
                           <td className="px-6 py-4 font-medium text-gray-900">{member.name}</td>
                           <td className="px-6 py-4 text-gray-600">{member.mobile}</td>
-                          <td className="px-6 py-4 font-semibold text-gray-900">৳{member.contribution}</td>
+                          <td className="px-6 py-4 font-semibold text-gray-900">৳{member.contribution.toLocaleString()}</td>
                           <td className="px-6 py-4">
-                            <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
-                              member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
-                            }`}>
-                              {member.status === 'paid' ? '✓ প্রদান করেছেন' : '⏳ বাকি'}
-                            </span>
+                            <button
+                              onClick={() => toggleStatus(member.id)}
+                              className={`inline-block px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                                member.status === 'paid'
+                                  ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                  : 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'
+                              }`}
+                            >
+                              {member.status === 'paid' ? '✓ পেমেন্ট পেয়েছি' : '⏳ বাকি'}
+                            </button>
+                          </td>
+                          <td className="px-6 py-4">
+                            <button
+                              onClick={() => deleteMember(member.id)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 px-4 py-2 rounded-lg transition font-medium text-sm"
+                            >
+                              🗑️ মুছুন
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -260,7 +357,7 @@ function App() {
                     <div className="flex items-start justify-between">
                       <div>
                         <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
-                        <p className="text-sm text-gray-600 mt-1">৳{loan.amount} @ {loan.interest}% সুদ</p>
+                        <p className="text-sm text-gray-600 mt-1">৳{loan.amount.toLocaleString()} @ {loan.interest}% সুদ</p>
                       </div>
                       <span className={`px-4 py-2 rounded-full text-xs font-semibold ${
                         loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
@@ -274,7 +371,7 @@ function App() {
                         style={{ width: `${(loan.paid / loan.amount) * 100}%` }}
                       ></div>
                     </div>
-                    <p className="text-xs text-gray-600 mt-2">৳{loan.paid} / ৳{loan.amount} প্রদান করা হয়েছে</p>
+                    <p className="text-xs text-gray-600 mt-2">৳{loan.paid.toLocaleString()} / ৳{loan.amount.toLocaleString()} প্রদান করা হয়েছে</p>
                   </div>
                 ))}
               </div>
