@@ -668,7 +668,7 @@ function App() {
                     className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden transition cursor-pointer ${
                       expandedLoanId === loan.id
                         ? 'hover:shadow-lg'
-                        : 'hover:shadow-lg hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50'
+                        : 'hover:shadow-lg hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 max-h-64'
                     }`}
                   >
                     {/* Card Header - Click to expand */}
