@@ -368,7 +368,7 @@ function App() {
                               <div className={`w-1 h-full ${
                                 member.status === 'paid' ? 'bg-green-500' : 'bg-red-500'
                               }`}></div>
-                              <div className="flex-1 flex items-center justify-between gap-2 px-3 py-3">
+                              <div className="flex-1 flex items-center justify-between gap-1 px-2 py-3">
                                 <button
                                   onClick={() => toggleStatus(member.id)}
                                   className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer flex-shrink-0 ${
