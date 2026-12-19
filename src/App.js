@@ -1,8 +1,110 @@
 import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import { createClient } from '@supabase/supabase-js';
 import './App.css';
+
+const PILL = 'text-xs md:text-sm font-semibold bg-gradient-to-r from-teal-50 to-cyan-50 text-teal-700 border border-teal-200 px-3 py-1 rounded-full whitespace-nowrap';
+const PILL_GREEN = 'text-xs md:text-sm font-semibold bg-gradient-to-r from-green-50 to-emerald-50 text-green-700 border border-green-200 px-3 py-1 rounded-full whitespace-nowrap';
+const PILL_AMBER = 'text-xs md:text-sm font-semibold bg-gradient-to-r from-orange-50 to-amber-50 text-orange-700 border border-orange-200 px-3 py-1 rounded-full whitespace-nowrap';
+
+const monthYearLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
+  .toLocaleDateString('bn-BD', { month: 'long', year: 'numeric' });
+const monthLongLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
+  .toLocaleDateString('bn-BD', { month: 'long' });
+const taka = (n) => '৳' + Math.round(n).toLocaleString();
+const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('bn-BD', { month: 'long' }));
+
+const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: r.amount, date: r.date, status: r.status });
+const rowToExpense = (r) => ({ id: r.id, description: r.description, amount: r.amount, date: r.date, category: r.category });
+const rowToLoan = (r) => ({
+  id: r.id,
+  memberId: r.member_id,
+  principal: r.principal,
+  interest: Number(r.interest),
+  term: r.term,
+  totalAmount: r.total_amount,
+  monthlyKisti: r.monthly_kisti,
+  status: r.status,
+  paidInstallments: r.paid_installments,
+  totalInstallments: r.total_installments,
+  createdDate: r.created_date,
+});
+
+const PDF_FONT = "'Noto Sans Bengali','Nirmala UI','Vrinda','Segoe UI',Arial,sans-serif";
+
+const esc = (s) => String(s ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+const pdfSummary = (items) => `
+  <div style="display:flex;gap:10px;margin:0 0 22px">
+    ${items.map(([label, value]) => `
+      <div style="flex:1;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:10px 12px">
+        <div style="font-size:11px;color:#0f766e">${esc(label)}</div>
+        <div style="font-size:18px;font-weight:700;color:#134e4a;margin-top:2px">${esc(value)}</div>
+      </div>`).join('')}
+  </div>`;
+
+// columns: [{ label, align }]; a cell is a string or { t: text, c: color }
+const pdfTable = (heading, columns, rows) => `
+  <div style="font-size:15px;font-weight:700;color:#0f766e;margin:0 0 8px">${esc(heading)}</div>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px">
+    <thead>
+      <tr>${columns.map(c => `<th style="background:#0f766e;color:#fff;padding:6px 10px 12px;line-height:1.4;vertical-align:middle;text-align:${c.align || 'left'};font-weight:600">${esc(c.label)}</th>`).join('')}</tr>
+    </thead>
+    <tbody>
+      ${rows.length === 0
+        ? `<tr><td colspan="${columns.length}" style="padding:12px;text-align:center;color:#6b7280;border-bottom:1px solid #e5e7eb">কোনো তথ্য নেই</td></tr>`
+        : rows.map((r, i) => `
+        <tr style="background:${i % 2 ? '#f0fdfa' : '#fff'}">
+          ${r.map((cell, j) => {
+            const t = typeof cell === 'object' ? cell.t : cell;
+            const color = typeof cell === 'object' && cell.c ? cell.c : '#111827';
+            return `<td style="padding:5px 10px 11px;line-height:1.4;vertical-align:middle;border-bottom:1px solid #e5e7eb;text-align:${columns[j].align || 'left'};color:${color}">${esc(t)}</td>`;
+          }).join('')}
+        </tr>`).join('')}
+    </tbody>
+  </table>`;
+
+const exportPdf = async (filename, title, bodyHtml) => {
+  const el = document.createElement('div');
+  el.style.cssText = `position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111827;font-family:${PDF_FONT}`;
+  el.innerHTML = `
+    <div style="background:linear-gradient(90deg,#0d9488,#06b6d4);color:#fff;padding:26px 32px">
+      <div style="font-size:28px;font-weight:700">সমিতি ম্যানেজার</div>
+      <div style="font-size:16px;margin-top:6px">${esc(title)}</div>
+      <div style="font-size:12px;margin-top:3px;opacity:.9">তারিখ: ${esc(new Date().toLocaleDateString('bn-BD'))}</div>
+    </div>
+    <div style="padding:26px 32px 12px">${bodyHtml}</div>
+    <div style="padding:0 32px 24px;font-size:11px;color:#6b7280;border-top:1px solid #e5e7eb;margin:0 32px;padding-top:10px">সমিতি ম্যানেজার দ্বারা তৈরি</div>`;
+  document.body.appendChild(el);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff' });
+    const img = canvas.toDataURL('image/jpeg', 0.95);
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pageW = 210;
+    const pageH = 297;
+    const imgH = (canvas.height * pageW) / canvas.width;
+    let heightLeft = imgH;
+    let y = 0;
+    pdf.addImage(img, 'JPEG', 0, y, pageW, imgH);
+    heightLeft -= pageH;
+    while (heightLeft > 0) {
+      y -= pageH;
+      pdf.addPage();
+      pdf.addImage(img, 'JPEG', 0, y, pageW, imgH);
+      heightLeft -= pageH;
+    }
+    pdf.save(filename);
+  } finally {
+    document.body.removeChild(el);
+  }
+};
 
 const supabase = createClient(
   process.env.REACT_APP_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qzhvjdhhhqhsyvdhesty.supabase.co',
@@ -68,86 +170,11 @@ function App() {
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({ name: '', mobile: '' });
 
-  useEffect(() => {
-    if (!session) {
-      setMembers([]);
-      return;
-    }
-    supabase.from('members').select('id, name, mobile, status').order('id').then(({ data, error }) => {
-      if (error) {
-        alert('সদস্য লোড করা যায়নি: ' + error.message);
-        return;
-      }
-      setMembers(data);
-    });
-  }, [session]);
-
-  // Transaction History
-  const [transactions] = useState([
-    { id: 1, memberId: 1, memberName: 'রহিম আহমেদ', amount: 1000, date: '2026-12-15', month: 'ডিসেম্বর', type: 'payment' },
-    { id: 2, memberId: 2, memberName: 'করিম খান', amount: 1000, date: '2026-12-14', month: 'ডিসেম্বর', type: 'payment' },
-    { id: 3, memberId: 1, memberName: 'রহিম আহমেদ', amount: 1000, date: '2026-11-15', month: 'নভেম্বর', type: 'payment' },
-    { id: 4, memberId: 3, memberName: 'ফাতিমা আক্তার', amount: 500, date: '2026-11-20', month: 'নভেম্বর', type: 'partial' },
-  ]);
+  const [selectedYear, setSelectedYear] = useState('সব');
   const [selectedMonth, setSelectedMonth] = useState('সব');
 
-  const chartData = [
-    { month: 'জানু', collection: 10000, expense: 500 },
-    { month: 'ফেব', collection: 12000, expense: 600 },
-    { month: 'মার্চ', collection: 15000, expense: 700 },
-  ];
-
-  const kpis = [
-    { label: 'মোট সংগ্রহ', value: 150000, prev: 100000, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
-    { label: 'বকেয়া লোন', value: 50000, prev: 40000, icon: '💳', gradient: 'from-orange-500 to-orange-600' },
-    { label: 'মোট খরচ', value: 5000, prev: 6000, icon: '📉', gradient: 'from-red-500 to-red-600' },
-    { label: 'ব্যালেন্স', value: 95000, prev: 54000, icon: '✨', gradient: 'from-green-500 to-green-600' },
-  ];
-
-  const [loans, setLoans] = useState([
-    {
-      id: 1,
-      memberId: 1,
-      member: 'রহিম আহমেদ',
-      principal: 50000,
-      interest: 10,
-      term: 6,
-      totalAmount: 52500,
-      monthlyKisti: 8750,
-      status: 'active',
-      paidInstallments: 3,
-      totalInstallments: 6,
-      createdDate: '2026-10-01'
-    },
-    {
-      id: 2,
-      memberId: 2,
-      member: 'করিম খান',
-      principal: 30000,
-      interest: 12,
-      term: 6,
-      totalAmount: 31800,
-      monthlyKisti: 5300,
-      status: 'active',
-      paidInstallments: 2,
-      totalInstallments: 6,
-      createdDate: '2026-11-01'
-    },
-    {
-      id: 3,
-      memberId: 3,
-      member: 'ফাতিমা আক্তার',
-      principal: 20000,
-      interest: 8,
-      term: 3,
-      totalAmount: 20400,
-      monthlyKisti: 6800,
-      status: 'completed',
-      paidInstallments: 3,
-      totalInstallments: 3,
-      createdDate: '2026-09-01'
-    },
-  ]);
+  const [loanRows, setLoanRows] = useState([]);
+  const loans = loanRows.map(l => ({ ...l, member: members.find(m => m.id === l.memberId)?.name || 'অজানা সদস্য' }));
 
   // Loan Form State
   const [showLoanForm, setShowLoanForm] = useState(false);
@@ -162,44 +189,169 @@ function App() {
   const [expandedLoanId, setExpandedLoanId] = useState(null);
   const [loanView, setLoanView] = useState('active'); // 'active' | 'completed' | 'history'
 
-  // Expenses State - with localStorage persistence
-  const [expenses, setExpenses] = useState(() => {
-    const saved = localStorage.getItem('expenses');
-    return saved ? JSON.parse(saved) : [
-      { id: 1, description: 'অফিস ভাড়া', amount: 5000, date: '2026-12-15', category: 'ভাড়া' },
-      { id: 2, description: 'বিদ্যুৎ বিল', amount: 2000, date: '2026-12-10', category: 'ইউটিলিটি' },
-      { id: 3, description: 'অডিট ফি', amount: 3000, date: '2026-12-05', category: 'পেশাদার' },
-    ];
-  });
+  // Expenses State
+  const [expenses, setExpenses] = useState([]);
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
   const [showExpenseForm, setShowExpenseForm] = useState(false);
 
-  // Persist expenses to localStorage
-  useEffect(() => {
-    localStorage.setItem('expenses', JSON.stringify(expenses));
-  }, [expenses]);
+  // Reset-everything confirmation
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetText, setResetText] = useState('');
+  const [resetting, setResetting] = useState(false);
 
   // Logout confirmation
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Contribution History
-  const [contributions, setContributions] = useState(() => {
-    const saved = localStorage.getItem('contributions');
-    return saved ? JSON.parse(saved) : [
-      { id: 1, memberId: 1, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-      { id: 2, memberId: 2, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-      { id: 3, memberId: 3, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-      { id: 4, memberId: 4, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-      { id: 5, memberId: 5, month: '2026-11', amount: 15000, date: '2026-11-05', status: 'paid' },
-    ];
-  });
+  const [contributions, setContributions] = useState([]);
   const [showContributionHistory, setShowContributionHistory] = useState(null);
-  const [contributionForm, setContributionForm] = useState({ month: '2026-01', amount: 15000, date: new Date().toISOString().split('T')[0] });
+  const [contributionForm, setContributionForm] = useState({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: new Date().toISOString().split('T')[0] });
 
-  // Persist contributions to localStorage
+  // Load everything from Supabase once signed in
   useEffect(() => {
-    localStorage.setItem('contributions', JSON.stringify(contributions));
-  }, [contributions]);
+    if (!session) {
+      setMembers([]);
+      setContributions([]);
+      setExpenses([]);
+      setLoanRows([]);
+      return;
+    }
+    const load = async () => {
+      const [m, c, e, l, st] = await Promise.all([
+        supabase.from('members').select('id, name, mobile, status').order('id'),
+        supabase.from('contributions').select('*').order('id'),
+        supabase.from('expenses').select('*').order('id'),
+        supabase.from('loans').select('*').order('id'),
+        supabase.from('app_settings').select('key, value'),
+      ]);
+      const failed = [m, c, e, l, st].find(r => r.error);
+      if (failed) {
+        alert('ডেটা লোড করা যায়নি: ' + failed.error.message);
+        return;
+      }
+      setMembers(m.data);
+      setContributions(c.data.map(rowToContribution));
+      setExpenses(e.data.map(rowToExpense));
+      setLoanRows(l.data.map(rowToLoan));
+      const cfg = Object.fromEntries(st.data.map(r => [r.key, r.value]));
+      if (cfg.monthly_contribution) {
+        setMonthlyContribution(Number(cfg.monthly_contribution));
+        setTempContribution(Number(cfg.monthly_contribution));
+      }
+      if (cfg.loan_interest_rates) {
+        setLoanInterestRates(cfg.loan_interest_rates);
+        setTempLoanInterestRates(cfg.loan_interest_rates);
+      }
+      if (cfg.loan_terms) {
+        setLoanTerms(cfg.loan_terms);
+        setTempLoanTerms(cfg.loan_terms);
+      }
+    };
+    load();
+  }, [session]);
+
+  const transactions = contributions
+    .map(c => ({
+      id: c.id,
+      memberId: c.memberId,
+      memberName: members.find(m => m.id === c.memberId)?.name || 'অজানা সদস্য',
+      amount: c.amount,
+      date: c.date,
+      ym: c.month,
+      month: monthYearLabel(c.month),
+    }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const reportYears = [...new Set([new Date().getFullYear().toString(), ...contributions.map(c => c.month.slice(0, 4))])].sort().reverse();
+  const filteredTransactions = transactions.filter(t =>
+    (selectedYear === 'সব' || t.ym.slice(0, 4) === selectedYear) &&
+    (selectedMonth === 'সব' || t.ym.slice(5, 7) === selectedMonth)
+  );
+
+  const saveSetting = async (key, value) => {
+    const { error } = await supabase.from('app_settings').upsert({ key, value: String(value) });
+    if (error) alert('সেটিংস সংরক্ষণ করা যায়নি: ' + error.message);
+  };
+
+  const addContribution = async (memberId) => {
+    const amount = parseInt(contributionForm.amount);
+    if (!amount || !contributionForm.month || !contributionForm.date) {
+      alert('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
+      return;
+    }
+    const { data, error } = await supabase
+      .from('contributions')
+      .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, status: 'paid' })
+      .select()
+      .single();
+    if (error) {
+      alert('অবদান যোগ করা যায়নি: ' + error.message);
+      return;
+    }
+    setContributions([...contributions, rowToContribution(data)]);
+    setContributionForm({ month: new Date().toISOString().slice(0, 7), amount: 15000, date: new Date().toISOString().split('T')[0] });
+  };
+
+  const addExpense = async () => {
+    const amount = parseInt(expenseForm.amount);
+    if (!expenseForm.description || !amount) {
+      alert('দয়া করে বর্ণনা ও পরিমাণ দিন');
+      return;
+    }
+    const { data, error } = await supabase
+      .from('expenses')
+      .insert({ description: expenseForm.description, amount, date: expenseForm.date, category: expenseForm.category })
+      .select()
+      .single();
+    if (error) {
+      alert('খরচ যোগ করা যায়নি: ' + error.message);
+      return;
+    }
+    setExpenses([...expenses, rowToExpense(data)]);
+    setExpenseForm({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
+    setShowExpenseForm(false);
+  };
+
+  const deleteExpense = async (id) => {
+    const { error } = await supabase.from('expenses').delete().eq('id', id);
+    if (error) {
+      alert('খরচ মুছে ফেলা যায়নি: ' + error.message);
+      return;
+    }
+    setExpenses(expenses.filter(e => e.id !== id));
+  };
+
+  const changeInstallments = async (loan, delta) => {
+    const paid = Math.min(Math.max(loan.paidInstallments + delta, 0), loan.totalInstallments);
+    const status = paid >= loan.totalInstallments ? 'completed' : 'active';
+    const { error } = await supabase.from('loans').update({ paid_installments: paid, status }).eq('id', loan.id);
+    if (error) {
+      alert('কিস্তি আপডেট করা যায়নি: ' + error.message);
+      return;
+    }
+    setLoanRows(loanRows.map(l => (l.id === loan.id ? { ...l, paidInstallments: paid, status } : l)));
+  };
+
+  const resetEverything = async () => {
+    setResetting(true);
+    for (const table of ['contributions', 'loans', 'expenses', 'members']) {
+      const { error } = await supabase.from(table).delete().gte('id', 0);
+      if (error) {
+        alert('মুছে ফেলা যায়নি (' + table + '): ' + error.message);
+        setResetting(false);
+        return;
+      }
+    }
+    localStorage.removeItem('expenses');
+    localStorage.removeItem('contributions');
+    setContributions([]);
+    setExpenses([]);
+    setLoanRows([]);
+    setMembers([]);
+    setShowResetConfirm(false);
+    setResetText('');
+    setResetting(false);
+    alert('সব তথ্য মুছে ফেলা হয়েছে। এখন নতুন করে শুরু করতে পারেন।');
+  };
 
   // Sign out 30 minutes after login
   useEffect(() => {
@@ -271,6 +423,8 @@ function App() {
       return;
     }
     setMembers(members.filter(m => m.id !== id));
+    setContributions(contributions.filter(c => c.memberId !== id));
+    setLoanRows(loanRows.filter(l => l.memberId !== id));
   };
 
   const toggleStatus = async (id) => {
@@ -292,41 +446,180 @@ function App() {
     return { totalInterest, totalAmount, monthlyKisti };
   };
 
-  const createLoan = () => {
+  const createLoan = async () => {
     if (!loanForm.memberId || !loanForm.principal) {
       alert('দয়া করে সব তথ্য পূরণ করুন');
       return;
     }
 
-    const member = members.find(m => m.id === parseInt(loanForm.memberId));
-    const { totalAmount, monthlyKisti } = calculateLoanDetails(
-      parseInt(loanForm.principal),
-      loanForm.interest,
-      loanForm.term
-    );
+    const principal = parseInt(loanForm.principal);
+    const { totalAmount, monthlyKisti } = calculateLoanDetails(principal, loanForm.interest, loanForm.term);
 
-    const newLoan = {
-      id: Date.now(),
-      memberId: parseInt(loanForm.memberId),
-      member: member.name,
-      principal: parseInt(loanForm.principal),
-      interest: loanForm.interest,
-      term: loanForm.term,
-      totalAmount: Math.round(totalAmount),
-      monthlyKisti: Math.round(monthlyKisti),
-      status: 'active',
-      paidInstallments: 0,
-      totalInstallments: loanForm.term,
-      createdDate: new Date().toISOString().split('T')[0]
-    };
+    const { data, error } = await supabase
+      .from('loans')
+      .insert({
+        member_id: parseInt(loanForm.memberId),
+        principal,
+        interest: loanForm.interest,
+        term: loanForm.term,
+        total_amount: Math.round(totalAmount),
+        monthly_kisti: Math.round(monthlyKisti),
+        status: 'active',
+        paid_installments: 0,
+        total_installments: loanForm.term,
+        created_date: new Date().toISOString().split('T')[0],
+      })
+      .select()
+      .single();
+    if (error) {
+      alert('লোন তৈরি করা যায়নি: ' + error.message);
+      return;
+    }
 
-    setLoans([...loans, newLoan]);
+    setLoanRows([...loanRows, rowToLoan(data)]);
     setLoanForm({ memberId: '', principal: '', interest: 10, term: 6 });
     setShowLoanForm(false);
   };
 
   const paidCount = members.filter(m => m.status === 'paid').length;
   const totalCollection = paidCount * monthlyContribution;
+
+  // Dashboard figures, all derived from the live lists
+  const totalContributions = contributions.reduce((s, c) => s + c.amount, 0);
+  const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+  const activeLoanList = loans.filter(l => l.status === 'active');
+  const outstandingLoan = activeLoanList.reduce((s, l) => s + (l.totalAmount - l.paidInstallments * l.monthlyKisti), 0);
+  const loanRepaid = loans.reduce((s, l) => s + l.paidInstallments * l.monthlyKisti, 0);
+  const loanDisbursed = loans.reduce((s, l) => s + l.principal, 0);
+  const cashBalance = totalContributions + loanRepaid - loanDisbursed - totalExpenses;
+
+  const kpis = [
+    { label: 'মোট সংগ্রহ', value: totalContributions, sub: `${contributions.length}টি অবদান রেকর্ড`, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
+    { label: 'বকেয়া লোন', value: outstandingLoan, sub: `${activeLoanList.length}টি সক্রিয় লোন`, icon: '💳', gradient: 'from-orange-500 to-orange-600' },
+    { label: 'মোট খরচ', value: totalExpenses, sub: `${expenses.length}টি খরচ`, icon: '📉', gradient: 'from-slate-500 to-slate-600' },
+    { label: 'ব্যালেন্স', value: cashBalance, sub: 'সংগ্রহ + লোন ফেরত − লোন প্রদান − খরচ', icon: '✨', gradient: 'from-green-500 to-green-600' },
+  ];
+
+  const chartMonths = [...new Set([
+    ...contributions.map(c => c.month),
+    ...expenses.map(e => e.date.slice(0, 7)),
+  ])].sort();
+  const chartMultiYear = new Set(chartMonths.map(m => m.slice(0, 4))).size > 1;
+  const chartData = chartMonths.map(m => ({
+    month: chartMultiYear ? monthYearLabel(m) : monthLongLabel(m),
+    collection: contributions.filter(c => c.month === m).reduce((s, c) => s + c.amount, 0),
+    expense: expenses.filter(e => e.date.slice(0, 7) === m).reduce((s, e) => s + e.amount, 0),
+  }));
+
+  const isoDate = new Date().toISOString().split('T')[0];
+
+  const runExport = async (fn) => {
+    try {
+      await fn();
+    } catch (err) {
+      alert('PDF তৈরি করা যায়নি: ' + err.message);
+    }
+  };
+
+  const exportMembersPdf = () => runExport(() => {
+    const body =
+      pdfSummary([
+        ['মোট সদস্য', String(members.length)],
+        ['পেমেন্ট পাওয়া', String(paidCount)],
+        ['বকেয়া', String(members.length - paidCount)],
+        ['মাসিক অবদান', taka(monthlyContribution)],
+      ]) +
+      pdfTable('সদস্য তালিকা', [
+        { label: 'ক্রমিক', align: 'center' },
+        { label: 'নাম' },
+        { label: 'মোবাইল' },
+        { label: 'মাসিক অবদান', align: 'right' },
+        { label: 'অবস্থা', align: 'center' },
+      ], members.map((m, i) => [
+        String(i + 1),
+        m.name,
+        m.mobile,
+        taka(monthlyContribution),
+        m.status === 'paid' ? { t: 'পরিশোধিত', c: '#15803d' } : { t: 'বকেয়া', c: '#c2410c' },
+      ]));
+    return exportPdf(`members_${isoDate}.pdf`, 'সদস্য তালিকা', body);
+  });
+
+  const exportFinancialPdf = () => runExport(() => {
+    const totalIn = transactions.reduce((s, t) => s + t.amount, 0);
+    const activeLoans = loans.filter(l => l.status === 'active');
+    const activeLoanAmount = activeLoans.reduce((s, l) => s + l.principal, 0);
+    const interestEarned = loans.reduce((s, l) => s + l.principal * (l.interest / 100) * (l.term / 12), 0);
+    const totalOut = expenses.reduce((s, e) => s + e.amount, 0);
+
+    const byMonth = {};
+    transactions.forEach(t => {
+      byMonth[t.ym] = byMonth[t.ym] || { count: 0, sum: 0 };
+      byMonth[t.ym].count += 1;
+      byMonth[t.ym].sum += t.amount;
+    });
+
+    const body =
+      pdfSummary([
+        ['মোট সংগ্রহ', taka(totalIn)],
+        ['সক্রিয় লোন', taka(activeLoanAmount)],
+        ['সুদ আয়', taka(interestEarned)],
+        ['মোট খরচ', taka(totalOut)],
+      ]) +
+      pdfTable('মাসিক সংগ্রহ রিপোর্ট', [
+        { label: 'ক্রমিক', align: 'center' },
+        { label: 'মাস' },
+        { label: 'লেনদেন', align: 'center' },
+        { label: 'মোট সংগ্রহ', align: 'right' },
+      ], Object.keys(byMonth).sort().map((ym, i) => [String(i + 1), monthYearLabel(ym), String(byMonth[ym].count), taka(byMonth[ym].sum)])) +
+      pdfTable('খরচের তালিকা', [
+        { label: 'ক্রমিক', align: 'center' },
+        { label: 'তারিখ' },
+        { label: 'বিবরণ' },
+        { label: 'ধরন' },
+        { label: 'পরিমাণ', align: 'right' },
+      ], expenses.map((e, i) => [String(i + 1), e.date, e.description, e.category, taka(e.amount)])) +
+      pdfTable('সদস্যদের পেমেন্ট অবস্থা', [
+        { label: 'ক্রমিক', align: 'center' },
+        { label: 'নাম' },
+        { label: 'অবস্থা', align: 'center' },
+      ], members.map((m, i) => [
+        String(i + 1),
+        m.name,
+        m.status === 'paid' ? { t: 'পরিশোধিত', c: '#15803d' } : { t: 'বকেয়া', c: '#c2410c' },
+      ]));
+    return exportPdf(`financial_report_${isoDate}.pdf`, 'আর্থিক রিপোর্ট', body);
+  });
+
+  const exportLoansPdf = () => runExport(() => {
+    const body =
+      pdfSummary([
+        ['মোট লোন', String(loans.length)],
+        ['সক্রিয় লোন', String(loans.filter(l => l.status === 'active').length)],
+        ['মোট মূল', taka(loans.reduce((s, l) => s + l.principal, 0))],
+        ['মোট পরিশোধযোগ্য', taka(loans.reduce((s, l) => s + l.totalAmount, 0))],
+      ]) +
+      pdfTable('লোন রেকর্ড', [
+        { label: 'ক্রমিক', align: 'center' },
+        { label: 'সদস্য' },
+        { label: 'মূল', align: 'right' },
+        { label: 'সুদ', align: 'center' },
+        { label: 'মেয়াদ', align: 'center' },
+        { label: 'মাসিক কিস্তি', align: 'right' },
+        { label: 'কিস্তি', align: 'center' },
+        { label: 'অবস্থা', align: 'center' },
+      ], loans.map((l, i) => [
+        String(i + 1),
+        l.member,
+        taka(l.principal),
+        l.interest + '%',
+        l.term + ' মাস',
+        taka(l.monthlyKisti),
+        `${l.paidInstallments}/${l.totalInstallments}`,
+        l.status === 'active' ? { t: 'সক্রিয়', c: '#0f766e' } : { t: 'সম্পন্ন', c: '#6b7280' },
+      ]));
+    return exportPdf(`loans_${isoDate}.pdf`, 'লোন রেকর্ড', body);
+  });
 
   if (!authReady) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">লোড হচ্ছে...</div>;
@@ -393,7 +686,7 @@ function App() {
           ))}
         </nav>
         <div className="p-4 border-t border-gray-200">
-          <button onClick={() => setShowLogoutConfirm(true)} className="w-full text-left px-4 py-3 rounded-lg text-red-600 hover:bg-red-50 hover:text-red-800 font-medium transition">
+          <button onClick={() => setShowLogoutConfirm(true)} className="w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-teal-50 hover:text-teal-700 font-medium transition">
             {sidebarOpen ? '🚪 লগআউট' : '🚪'}
           </button>
         </div>
@@ -438,17 +731,14 @@ function App() {
                       {kpi.icon}
                     </div>
                     <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
-                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">৳{kpi.value.toLocaleString()}</p>
-                    <p className="text-xs text-gray-500 mt-2 md:mt-3">ছিল ৳{kpi.prev.toLocaleString()}</p>
-                    <div className="mt-4 inline-block px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                      ↑ {(((kpi.value - kpi.prev) / kpi.prev) * 100).toFixed(0)}%
-                    </div>
+                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">{kpi.value < 0 ? '−' : ''}৳{Math.abs(kpi.value).toLocaleString()}</p>
+                    <p className="text-xs text-gray-500 mt-2 md:mt-3">{kpi.sub}</p>
                   </div>
                 ))}
               </div>
 
               {/* Quick Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-3 md:p-6">
                   <p className="text-blue-900 font-semibold text-xs md:text-sm uppercase">সক্রিয় সদস্য</p>
                   <p className="text-2xl md:text-4xl font-black text-blue-600 mt-1 md:mt-2">{members.length}</p>
@@ -461,12 +751,20 @@ function App() {
                   <p className="text-green-900 font-semibold text-xs md:text-sm uppercase">এই মাসের সংগ্রহ</p>
                   <p className="text-lg md:text-4xl font-black text-green-600 mt-1 md:mt-2">৳{totalCollection.toLocaleString()}</p>
                 </div>
+                <div className="bg-gradient-to-br from-orange-50 to-amber-100 rounded-xl border border-orange-200 p-3 md:p-6">
+                  <p className="text-orange-900 font-semibold text-xs md:text-sm uppercase">ঋণগ্রস্ত সদস্য</p>
+                  <p className="text-2xl md:text-4xl font-black text-orange-600 mt-1 md:mt-2">{new Set(activeLoanList.map(l => l.memberId)).size}<span className="text-sm md:text-lg font-semibold text-orange-700"> জন</span></p>
+                  <p className="text-xs text-orange-800 mt-1">{activeLoanList.length}টি সক্রিয় লোন</p>
+                </div>
               </div>
 
               {/* Charts */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-6">
                 <div className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 shadow-sm hover:shadow-lg transition">
                   <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-6">📈 মাসিক সংগ্রহ ট্রেন্ড</h3>
+                  {chartData.length === 0 ? (
+                    <p className="text-sm text-gray-500 py-16 text-center">এখনো কোনো তথ্য নেই</p>
+                  ) : (
                   <ResponsiveContainer width="100%" height={200}>
                     <LineChart data={chartData}>
                       <defs>
@@ -476,26 +774,33 @@ function App() {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="month" stroke="#999" />
-                      <YAxis stroke="#999" />
-                      <Tooltip contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
-                      <Line type="monotone" dataKey="collection" stroke="#4f46e5" strokeWidth={3} dot={{ fill: '#4f46e5', r: 5 }} />
+                      <XAxis dataKey="month" stroke="#999" tick={{ fontSize: 12 }} padding={{ left: 40, right: 40 }} />
+                      <YAxis stroke="#999" tick={{ fontSize: 12 }} />
+                      <Tooltip formatter={(v) => taka(v)} contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
+                      <Legend />
+                      <Line type="monotone" dataKey="collection" name="সংগ্রহ" stroke="#4f46e5" strokeWidth={3} dot={{ fill: '#4f46e5', r: 5 }} />
                     </LineChart>
                   </ResponsiveContainer>
+                  )}
                 </div>
 
                 <div className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 shadow-sm hover:shadow-lg transition">
                   <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-6">💰 সংগ্রহ ও খরচ তুলনা</h3>
+                  {chartData.length === 0 ? (
+                    <p className="text-sm text-gray-500 py-16 text-center">এখনো কোনো তথ্য নেই</p>
+                  ) : (
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={chartData}>
                       <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="month" stroke="#999" />
-                      <YAxis stroke="#999" />
-                      <Tooltip contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
-                      <Bar dataKey="collection" fill="#4f46e5" radius={[8, 8, 0, 0]} />
-                      <Bar dataKey="expense" fill="#ef4444" radius={[8, 8, 0, 0]} />
+                      <XAxis dataKey="month" stroke="#999" tick={{ fontSize: 12 }} />
+                      <YAxis stroke="#999" tick={{ fontSize: 12 }} />
+                      <Tooltip formatter={(v) => taka(v)} contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
+                      <Legend />
+                      <Bar dataKey="collection" name="সংগ্রহ" fill="#4f46e5" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="expense" name="খরচ" fill="#f59e0b" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
+                  )}
                 </div>
               </div>
             </div>
@@ -506,7 +811,11 @@ function App() {
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 md:mb-8">
                 <div>
                   <h2 className="text-2xl md:text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
-                  <p className="text-xs md:text-sm text-gray-600 mt-1">মোট সদস্য: {members.length} | পেমেন্ট পাওয়া: {paidCount}</p>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    <span className={PILL}>মোট: {members.length} জন</span>
+                    <span className={PILL_GREEN}>পেমেন্ট পাওয়া: {paidCount}</span>
+                    <span className={PILL_AMBER}>বকেয়া: {members.length - paidCount}</span>
+                  </div>
                 </div>
                 <button
                   onClick={() => setShowAddMember(!showAddMember)}
@@ -672,17 +981,7 @@ function App() {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                       />
                       <button
-                        onClick={() => {
-                          setContributions([...contributions, {
-                            id: Math.max(...contributions.map(c => c.id), 0) + 1,
-                            memberId: showContributionHistory,
-                            month: contributionForm.month,
-                            amount: contributionForm.amount,
-                            date: contributionForm.date,
-                            status: 'paid'
-                          }]);
-                          setContributionForm({ month: '2026-01', amount: 15000, date: new Date().toISOString().split('T')[0] });
-                        }}
+                        onClick={() => addContribution(showContributionHistory)}
                         className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                       >
                         ✓ যোগ করুন
@@ -849,7 +1148,7 @@ function App() {
               {/* Loans Grid or History */}
               {loanView !== 'history' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-min items-start">
-                {loans.filter(loan => loanView === 'completed' ? loan.status === 'completed' : loan.status !== 'completed').map((loan) => (
+                {loans.filter(loan => loanView === 'completed' ? loan.status === 'completed' : loan.status !== 'completed').map((loan, idx) => (
                   <div
                     key={loan.id}
                     className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden transition cursor-pointer ${
@@ -865,7 +1164,7 @@ function App() {
                     >
                       <div className="flex justify-between items-start mb-3">
                         <div>
-                          <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
+                          <h3 className="text-lg font-bold text-gray-900">{(idx + 1).toLocaleString('bn-BD')}. {loan.member}</h3>
                           <p className="text-xs text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% ({loan.term} মাস)</p>
                         </div>
                         <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${
@@ -917,7 +1216,7 @@ function App() {
                                 className={`flex items-center justify-between p-3 rounded-lg border ${
                                   isPaid
                                     ? 'border-green-200 bg-green-50 hover:bg-green-100'
-                                    : 'border-red-200 bg-red-50 hover:bg-red-100'
+                                    : 'border-orange-200 bg-orange-50 hover:bg-orange-100'
                                 } transition`}
                               >
                                 {/* Left: Installment Details */}
@@ -930,15 +1229,9 @@ function App() {
 
                                 {/* Right: Toggle Button */}
                                 <button
-                                  onClick={() => {
-                                    if (isPaid) {
-                                      setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments - 1 } : l));
-                                    } else {
-                                      setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments + 1 } : l));
-                                    }
-                                  }}
+                                  onClick={() => changeInstallments(loan, isPaid ? -1 : 1)}
                                   className={`ml-4 relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer flex-shrink-0 ${
-                                    isPaid ? 'bg-green-500' : 'bg-red-500'
+                                    isPaid ? 'bg-green-500' : 'bg-orange-400'
                                   }`}
                                 >
                                   <span
@@ -950,7 +1243,7 @@ function App() {
                                 <span className={`ml-2 text-xs font-semibold px-2 py-1 rounded whitespace-nowrap ${
                                   isPaid
                                     ? 'bg-green-200 text-green-800'
-                                    : 'bg-red-200 text-red-800'
+                                    : 'bg-orange-200 text-orange-800'
                                 }`}>
                                   {isPaid ? '✓ পরিশোধ' : '✕ বাকি'}
                                 </span>
@@ -977,6 +1270,7 @@ function App() {
                   <table className="w-full text-sm">
                     <thead className="bg-gray-100 border-b-2 border-gray-300">
                       <tr>
+                        <th className="px-4 py-3 text-center font-bold text-gray-900 w-16">ক্রমিক</th>
                         <th className="px-4 py-3 text-left font-bold text-gray-900">সদস্য</th>
                         <th className="px-4 py-3 text-center font-bold text-gray-900">লোন সংখ্যা</th>
                         <th className="px-4 py-3 text-right font-bold text-gray-900">মোট টাকা</th>
@@ -994,8 +1288,9 @@ function App() {
                           acc[loan.member].lastDate = loan.createdDate;
                         }
                         return acc;
-                      }, {})).sort((a, b) => b[1].total - a[1].total).map(([member, data]) => (
+                      }, {})).sort((a, b) => b[1].total - a[1].total).map(([member, data], idx) => (
                         <tr key={member} className="border-b border-gray-200 hover:bg-gray-50">
+                          <td className="px-4 py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
                           <td className="px-4 py-3 font-semibold text-gray-900">{member}</td>
                           <td className="px-4 py-3 text-center text-gray-700">{data.count}x</td>
                           <td className="px-4 py-3 text-right font-bold text-teal-600">৳{data.total.toLocaleString()}</td>
@@ -1041,29 +1336,37 @@ function App() {
                 </div>
               </div>
 
-              {/* Month Filter */}
+              {/* Period Filter */}
               <div className="mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center">
-                <label className="font-semibold text-gray-900">মাস নির্বাচন করুন:</label>
+                <label className="font-semibold text-gray-900">সময় নির্বাচন করুন:</label>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="সব">সব সাল</option>
+                  {reportYears.map(y => (
+                    <option key={y} value={y}>{Number(y).toLocaleString('bn-BD', { useGrouping: false })}</option>
+                  ))}
+                </select>
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
                   className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
-                  <option>সব</option>
-                  <option>ডিসেম্বর</option>
-                  <option>নভেম্বর</option>
-                  <option>অক্টোবর</option>
+                  <option value="সব">সব মাস</option>
+                  {MONTH_NAMES.map((name, i) => (
+                    <option key={name} value={String(i + 1).padStart(2, '0')}>{name}</option>
+                  ))}
                 </select>
               </div>
 
               {/* Member-wise Summary */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                 {members.map((member) => {
-                  const memberTransactions = transactions.filter(t =>
-                    t.memberId === member.id && (selectedMonth === 'সব' || t.month === selectedMonth)
-                  );
+                  const memberTransactions = filteredTransactions.filter(t => t.memberId === member.id);
                   const totalPaid = memberTransactions.reduce((sum, t) => sum + t.amount, 0);
-                  const expectedAmount = monthlyContribution * (selectedMonth === 'সব' ? memberTransactions.length : 1);
+                  const expectedAmount = monthlyContribution * (selectedYear !== 'সব' && selectedMonth !== 'সব' ? 1 : memberTransactions.length);
 
                   return (
                     <div key={member.id} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg transition">
@@ -1073,7 +1376,7 @@ function App() {
                           <p className="text-sm text-gray-600">{member.mobile}</p>
                         </div>
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                          member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
                         }`}>
                           {member.status === 'paid' ? '✓ পেমেন্ট' : '✕ বাকি'}
                         </span>
@@ -1091,7 +1394,7 @@ function App() {
                         <div className="flex justify-between">
                           <span className="text-gray-600">বাকি:</span>
                           <span className={`font-bold ${totalPaid >= expectedAmount ? 'text-green-600' : 'text-red-600'}`}>
-                            ৳{(expectedAmount - totalPaid).toLocaleString()}
+                            ৳{Math.max(expectedAmount - totalPaid, 0).toLocaleString()}
                           </span>
                         </div>
                       </div>
@@ -1123,6 +1426,7 @@ function App() {
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
+                        <th className="px-4 py-3 text-center font-semibold text-gray-900 w-16">ক্রমিক</th>
                         <th className="px-4 py-3 text-left font-semibold text-gray-900">নাম</th>
                         <th className="px-4 py-3 text-left font-semibold text-gray-900">মাস</th>
                         <th className="px-4 py-3 text-left font-semibold text-gray-900">তারিখ</th>
@@ -1130,8 +1434,9 @@ function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(selectedMonth === 'সব' ? transactions : transactions.filter(t => t.month === selectedMonth)).map((trans) => (
+                      {filteredTransactions.map((trans, idx) => (
                         <tr key={trans.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
+                          <td className="px-4 py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
                           <td className="px-4 py-3 font-medium text-gray-900">{trans.memberName}</td>
                           <td className="px-4 py-3 text-gray-600">{trans.month}</td>
                           <td className="px-4 py-3 text-gray-600 text-xs">{trans.date}</td>
@@ -1165,6 +1470,7 @@ function App() {
                     <button
                       onClick={() => {
                         setMonthlyContribution(tempContribution);
+                        saveSetting('monthly_contribution', tempContribution);
                         setSavedContribution(true);
                         setTimeout(() => setSavedContribution(false), 2000);
                       }}
@@ -1195,6 +1501,7 @@ function App() {
                     <button
                       onClick={() => {
                         setLoanInterestRates(tempLoanInterestRates);
+                        saveSetting('loan_interest_rates', tempLoanInterestRates);
                         setSavedInterestRates(true);
                         setTimeout(() => setSavedInterestRates(false), 2000);
                       }}
@@ -1225,6 +1532,7 @@ function App() {
                     <button
                       onClick={() => {
                         setLoanTerms(tempLoanTerms);
+                        saveSetting('loan_terms', tempLoanTerms);
                         setSavedTerms(true);
                         setTimeout(() => setSavedTerms(false), 2000);
                       }}
@@ -1241,73 +1549,83 @@ function App() {
 
                 {/* Member Management Section */}
                 <div className="mb-6 md:mb-8 pt-6 md:pt-8 border-t-2 border-gray-200">
-                  <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">👥 সদস্য পরিচালনা</h3>
+                  <div className="flex items-center justify-between mb-4 md:mb-6">
+                    <h3 className="text-lg md:text-xl font-bold text-gray-900">👥 সদস্য পরিচালনা</h3>
+                    <span className={PILL}>মোট: {members.length} জন</span>
+                  </div>
                   <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
-                        <thead className="bg-gray-50 border-b border-gray-100">
+                        <thead className="bg-teal-50 border-b border-teal-100">
                           <tr>
-                            <th className="px-4 py-3 text-left font-semibold text-gray-900">নাম</th>
-                            <th className="px-4 py-3 text-left font-semibold text-gray-900">মোবাইল</th>
-                            <th className="px-4 py-3 text-left font-semibold text-gray-900">অ্যাকশন</th>
+                            <th className="px-4 py-3 text-center font-semibold text-teal-900 w-16">ক্রমিক</th>
+                            <th className="px-4 py-3 text-left font-semibold text-teal-900">নাম</th>
+                            <th className="px-4 py-3 text-left font-semibold text-teal-900">মোবাইল</th>
+                            <th className="px-4 py-3 text-right font-semibold text-teal-900">অ্যাকশন</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {members.map((member) => (
+                          {members.map((member, index) => (
                             editingId === member.id ? (
                             <tr key={member.id} className="border-b border-gray-200 bg-teal-50">
-                              <td className="px-4 py-3">
+                              <td className="px-4 py-2 text-center font-semibold text-gray-700">{index + 1}</td>
+                              <td className="px-4 py-2">
                                 <input
                                   type="text"
                                   value={editData.name}
                                   onChange={(e) => setEditData({ ...editData, name: e.target.value })}
-                                  className="w-full px-2 py-1 rounded border border-teal-400 focus:outline-none text-sm"
+                                  className="w-full h-9 px-3 rounded-lg border border-teal-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                                 />
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-4 py-2">
                                 <input
                                   type="tel"
                                   value={editData.mobile}
                                   onChange={(e) => setEditData({ ...editData, mobile: e.target.value })}
-                                  className="w-full px-2 py-1 rounded border border-teal-400 focus:outline-none text-xs"
+                                  className="w-full h-9 px-3 rounded-lg border border-teal-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                                 />
                               </td>
-                              <td className="px-4 py-3 flex gap-2">
-                                <button
-                                  onClick={() => saveEdit(member.id)}
-                                  className="bg-teal-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-teal-700"
-                                >
-                                  ✓ সংরক্ষণ
-                                </button>
-                                <button
-                                  onClick={() => setEditingId(null)}
-                                  className="bg-gray-200 text-gray-800 px-3 py-1 rounded text-xs font-medium hover:bg-gray-300"
-                                >
-                                  ✕ বাতিল
-                                </button>
+                              <td className="px-4 py-2">
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    onClick={() => saveEdit(member.id)}
+                                    className="h-9 bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 rounded-lg font-medium text-sm hover:shadow-lg transition whitespace-nowrap"
+                                  >
+                                    ✓ সংরক্ষণ
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingId(null)}
+                                    className="h-9 bg-gray-100 text-gray-700 px-4 rounded-lg font-medium text-sm hover:bg-gray-200 transition whitespace-nowrap"
+                                  >
+                                    ✕ বাতিল
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                             ) : (
                             <tr key={member.id} className="border-b border-gray-200 hover:bg-gray-50">
-                              <td className="px-4 py-3 font-medium text-gray-900">{member.name}</td>
-                              <td className="px-4 py-3 text-gray-600 text-xs">{member.mobile}</td>
-                              <td className="px-4 py-3 space-x-2 flex gap-2">
-                                <button
-                                  onClick={() => startEdit(member)}
-                                  className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-blue-700"
-                                >
-                                  ✏️ সম্পাদনা
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    if (window.confirm(`${member.name} কে মুছুন?`)) {
-                                      deleteMember(member.id);
-                                    }
-                                  }}
-                                  className="bg-red-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-red-700"
-                                >
-                                  🗑️ মুছুন
-                                </button>
+                              <td className="px-4 py-2 text-center font-semibold text-gray-500">{index + 1}</td>
+                              <td className="px-4 py-2 font-medium text-gray-900">{member.name}</td>
+                              <td className="px-4 py-2 text-gray-600">{member.mobile}</td>
+                              <td className="px-4 py-2">
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    onClick={() => startEdit(member)}
+                                    className="h-9 bg-teal-100 text-teal-700 px-4 rounded-lg font-medium text-sm hover:bg-teal-200 transition whitespace-nowrap"
+                                  >
+                                    ✏️ সম্পাদনা
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      if (window.confirm(`${member.name} কে মুছে ফেলতে চান?`)) {
+                                        deleteMember(member.id);
+                                      }
+                                    }}
+                                    className="h-9 bg-gray-100 text-gray-700 px-4 rounded-lg font-medium text-sm hover:bg-gray-200 transition whitespace-nowrap"
+                                  >
+                                    🗑️ মুছুন
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                             )
@@ -1320,11 +1638,10 @@ function App() {
 
                 {/* Export Section */}
                 <div className="mb-6 md:mb-8 pt-6 md:pt-8 border-t-2 border-gray-200">
-                  <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">📥 রপ্তানি</h3>
+                  <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">📥 ডাউনলোড</h3>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                    {/* Members Export PDF */}
-                    <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                    <div className="bg-teal-50 rounded-xl border border-teal-100 p-5">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="text-2xl">👥</div>
                         <div>
@@ -1333,56 +1650,28 @@ function App() {
                         </div>
                       </div>
                       <button
-                        onClick={() => {
-                          const pdf = new jsPDF();
-                          pdf.text('সমিতি ম্যানেজার - সদস্য তালিকা', 20, 20);
-                          pdf.text(`তারিখ: ${new Date().toLocaleDateString('bn-BD')}`, 20, 30);
-                          let y = 45;
-                          pdf.setFontSize(10);
-                          pdf.text('নাম | মোবাইল | অবস্থা', 20, y);
-                          y += 10;
-                          members.forEach(m => {
-                            pdf.text(`${m.name} | ${m.mobile} | ${m.status}`, 20, y);
-                            y += 10;
-                            if (y > 270) { pdf.addPage(); y = 20; }
-                          });
-                          pdf.save('members_' + new Date().toLocaleDateString('bn-BD') + '.pdf');
-                        }}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                        onClick={exportMembersPdf}
+                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                       >
-                        📄 PDF রপ্তানি করুন
+                        📄 PDF ডাউনলোড করুন
                       </button>
                     </div>
-
-                    {/* Reports Export PDF */}
-                    <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-6">
+                    <div className="bg-teal-50 rounded-xl border border-teal-100 p-5">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="text-2xl">📊</div>
                         <div>
                           <h4 className="font-bold text-gray-900">আর্থিক রিপোর্ট</h4>
-                          <p className="text-xs text-gray-600">সংগ্রহ ও লোন</p>
+                          <p className="text-xs text-gray-600">মাসিক সংগ্রহ, খরচ ও পেমেন্ট অবস্থা</p>
                         </div>
                       </div>
                       <button
-                        onClick={() => {
-                          const pdf = new jsPDF();
-                          pdf.text('সমিতি ম্যানেজার - আর্থিক রিপোর্ট', 20, 20);
-                          pdf.text(`তারিখ: ${new Date().toLocaleDateString('bn-BD')}`, 20, 30);
-                          pdf.setFontSize(10);
-                          pdf.text(`মোট সংগ্রহ: ৳${transactions.reduce((s,t)=>s+t.amount,0).toLocaleString()}`, 20, 50);
-                          pdf.text(`সক্রিয় লোন: ৳${loans.filter(l=>l.status==='active').reduce((s,l)=>s+l.principal,0).toLocaleString()}`, 20, 65);
-                          pdf.text(`মোট সুদ আয়: ৳${loans.reduce((s,l)=>{const i=l.principal*(l.interest/100)*(l.term/12);return s+i;},0).toLocaleString()}`, 20, 80);
-                          pdf.text(`সদস্য সংখ্যা: ${members.length}`, 20, 95);
-                          pdf.save('report_' + new Date().toLocaleDateString('bn-BD') + '.pdf');
-                        }}
-                        className="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                        onClick={exportFinancialPdf}
+                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                       >
-                        📄 PDF রপ্তানি করুন
+                        📄 PDF ডাউনলোড করুন
                       </button>
                     </div>
-
-                    {/* Loans Export PDF */}
-                    <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-6">
+                    <div className="bg-teal-50 rounded-xl border border-teal-100 p-5">
                       <div className="flex items-center gap-3 mb-4">
                         <div className="text-2xl">💰</div>
                         <div>
@@ -1391,45 +1680,25 @@ function App() {
                         </div>
                       </div>
                       <button
-                        onClick={() => {
-                          const pdf = new jsPDF();
-                          pdf.text('সমিতি ম্যানেজার - লোন রেকর্ড', 20, 20);
-                          pdf.text(`তারিখ: ${new Date().toLocaleDateString('bn-BD')}`, 20, 30);
-                          let y = 45;
-                          pdf.setFontSize(9);
-                          pdf.text('সদস্য | মূল | সুদ | মাসিক কিস্তি', 20, y);
-                          y += 8;
-                          loans.forEach(l => {
-                            const kisti = (l.principal + (l.principal * (l.interest/100) * (l.term/12))) / l.term;
-                            pdf.text(`${l.member} | ৳${l.principal} | ${l.interest}% | ৳${kisti.toFixed(0)}`, 20, y);
-                            y += 8;
-                            if (y > 270) { pdf.addPage(); y = 20; }
-                          });
-                          pdf.save('loans_' + new Date().toLocaleDateString('bn-BD') + '.pdf');
-                        }}
-                        className="w-full bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                        onClick={exportLoansPdf}
+                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
                       >
-                        📄 PDF রপ্তানি করুন
-                      </button>
-                    </div>
-
-                    {/* Print */}
-                    <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl border-2 border-orange-200 p-6">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="text-2xl">🖨️</div>
-                        <div>
-                          <h4 className="font-bold text-gray-900">প্রিন্ট করুন</h4>
-                          <p className="text-xs text-gray-600">সম্পূর্ণ ড্যাশবোর্ড</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => window.print()}
-                        className="w-full bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-semibold transition"
-                      >
-                        🖨️ পৃষ্ঠা প্রিন্ট করুন
+                        📄 PDF ডাউনলোড করুন
                       </button>
                     </div>
                   </div>
+                </div>
+
+                {/* Reset Section */}
+                <div className="pt-6 md:pt-8 border-t-2 border-gray-200">
+                  <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">🧹 নতুন করে শুরু করুন</h3>
+                  <p className="text-sm text-gray-600 mb-4">ডেমো তথ্য থেকে মুক্ত হয়ে একদম ফ্রেশ সিস্টেম শুরু করতে চাইলে এখান থেকে সব মুছে ফেলুন। সদস্য, অবদান, লোন ও খরচ ডেটাবেজ থেকেও মুছে যাবে। এটি আর ফেরত আনা যাবে না।</p>
+                  <button
+                    onClick={() => setShowResetConfirm(true)}
+                    className="bg-gray-800 text-white px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-900 transition"
+                  >
+                    🧹 সব তথ্য মুছে ফেলুন
+                  </button>
                 </div>
               </div>
             </div>
@@ -1486,13 +1755,7 @@ function App() {
                   </div>
                   <div className="flex gap-3">
                     <button
-                      onClick={() => {
-                        if (expenseForm.description && expenseForm.amount) {
-                          setExpenses([...expenses, {...expenseForm, id: Math.max(...expenses.map(e=>e.id), 0)+1, amount: parseInt(expenseForm.amount)}]);
-                          setExpenseForm({ description: '', amount: '', category: 'অন্যান্য', date: new Date().toISOString().split('T')[0] });
-                          setShowExpenseForm(false);
-                        }
-                      }}
+                      onClick={addExpense}
                       className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
@@ -1537,6 +1800,7 @@ function App() {
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
+                        <th className="px-6 py-3 text-center font-semibold text-gray-900 w-16">ক্রমিক</th>
                         <th className="px-6 py-3 text-left font-semibold text-gray-900">বর্ণনা</th>
                         <th className="px-6 py-3 text-left font-semibold text-gray-900">বিভাগ</th>
                         <th className="px-6 py-3 text-left font-semibold text-gray-900">তারিখ</th>
@@ -1545,15 +1809,16 @@ function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {expenses.map((expense) => (
+                      {expenses.map((expense, idx) => (
                         <tr key={expense.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
+                          <td className="px-6 py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
                           <td className="px-6 py-3 font-medium text-gray-900">{expense.description}</td>
                           <td className="px-6 py-3 text-gray-600"><span className="bg-gray-200 px-3 py-1 rounded-full text-xs font-semibold">{expense.category}</span></td>
                           <td className="px-6 py-3 text-gray-600 text-xs">{new Date(expense.date).toLocaleDateString('bn-BD')}</td>
-                          <td className="px-6 py-3 text-right font-bold text-red-600">৳{expense.amount.toLocaleString()}</td>
+                          <td className="px-6 py-3 text-right font-bold text-gray-900">৳{expense.amount.toLocaleString()}</td>
                           <td className="px-6 py-3 text-center">
                             <button
-                              onClick={() => setExpenses(expenses.filter(e=>e.id!==expense.id))}
+                              onClick={() => deleteExpense(expense.id)}
                               className="text-teal-600 hover:text-teal-800 font-semibold transition"
                             >
                               ✕ মুছুন
@@ -1563,6 +1828,40 @@ function App() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showResetConfirm && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl shadow-2xl p-6 md:p-8 w-full max-w-md">
+                <div className="text-center mb-5">
+                  <div className="text-5xl mb-3">🧹</div>
+                  <h2 className="text-xl font-bold text-gray-900 mb-2">সব তথ্য মুছে ফেলবেন?</h2>
+                  <p className="text-sm text-gray-600">সব সদস্য, অবদান, লোন ও খরচ স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে নিচে <span className="font-semibold text-gray-900">মুছে ফেলুন</span> লিখুন।</p>
+                </div>
+                <input
+                  type="text"
+                  value={resetText}
+                  onChange={(e) => setResetText(e.target.value)}
+                  placeholder="মুছে ফেলুন"
+                  className="w-full h-10 px-3 mb-4 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
+                />
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => { setShowResetConfirm(false); setResetText(''); }}
+                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-900 px-4 py-2 rounded-lg font-medium transition border border-gray-300 text-sm"
+                  >
+                    ✕ বাতিল করুন
+                  </button>
+                  <button
+                    onClick={resetEverything}
+                    disabled={resetText.trim() !== 'মুছে ফেলুন' || resetting}
+                    className="w-full bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg font-medium transition text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {resetting ? 'মুছে ফেলা হচ্ছে...' : '✓ সব মুছে ফেলুন'}
+                  </button>
                 </div>
               </div>
             </div>
