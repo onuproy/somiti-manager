@@ -334,7 +334,7 @@ function App() {
                         <tr
                           key={member.id}
                           className={`border-b border-gray-200 hover:shadow-md transition ${
-                            member.status === 'paid' ? 'bg-green-50' : 'bg-gray-50'
+                            member.status === 'paid' ? 'bg-green-50' : 'bg-red-50'
                           }`}
                         >
                           <td className="px-6 py-4 font-semibold text-gray-700">{index + 1}</td>
@@ -363,11 +363,11 @@ function App() {
                             )}
                           </td>
                           <td className="px-6 py-4 font-semibold text-gray-900">৳{monthlyContribution.toLocaleString()}</td>
-                          <td className="px-6 py-4">
+                          <td className="px-6 py-4 flex items-center gap-3">
                             <button
                               onClick={() => toggleStatus(member.id)}
                               className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer ${
-                                member.status === 'paid' ? 'bg-green-500' : 'bg-gray-300'
+                                member.status === 'paid' ? 'bg-green-500' : 'bg-red-500'
                               }`}
                             >
                               <span
@@ -376,6 +376,13 @@ function App() {
                                 }`}
                               />
                             </button>
+                            <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                              member.status === 'paid'
+                                ? 'bg-green-200 text-green-800'
+                                : 'bg-red-200 text-red-800'
+                            }`}>
+                              {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'বাকি'}
+                            </span>
                           </td>
                           <td className="px-6 py-4 space-x-2 flex">
                             {editingId === member.id ? (
