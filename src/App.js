@@ -30,6 +30,19 @@ const timeLabel = (t) => {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return period + ' ' + h12.toLocaleString('bn-BD') + ':' + String(m).padStart(2, '0').replace(/d/g, d => Number(d).toLocaleString('bn-BD'));
 };
+const NAV_ICONS = {
+  dashboard: 'M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6v-9h-6v9zm0-16v4h6V4h-6z',
+  members: 'M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zM8 13c-2.5 0-6 1.2-6 3.5V19h12v-2.5C14 14.2 10.5 13 8 13zm8 0c-.4 0-.8 0-1.3.1 1.2.9 2 2 2 3.400V19h6v-2.500C22.700 14.200 18.500 13 16 13z',
+  loans: 'M3 6h18v12H3V6zm0 4h18M7 15h3',
+  expenses: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  reports: 'M7 3h8l4 4v14H7V3zm8 0v4h4M10 12h6M10 16h6',
+  settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zm7.400-3a7.400 7.400 0 00-.1-1.200l2-1.600-2-3.400-2.400 1a7.300 7.300 0 00-2-1.200L14.500 3h-4l-.4 2.600a7.300 7.300 0 00-2 1.200l-2.400-1-2 3.400 2 1.600a7.400 7.400 0 000 2.400l-2 1.600 2 3.400 2.400-1a7.300 7.300 0 002 1.200l.4 2.600h4l.4-2.600a7.300 7.300 0 002-1.200l2.400 1 2-3.400-2-1.600c.1-.4.100-.8.100-1.200z',
+};
+const NavIcon = ({ id, className = 'w-[18px] h-[18px]' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d={NAV_ICONS[id]} />
+  </svg>
+);
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('bn-BD', { month: 'long' }));
 
 const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: Number(r.amount), date: r.date, time: r.paid_time, status: r.status });
@@ -129,7 +142,7 @@ const supabase = createClient(
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
 
   // Auth
   const [session, setSession] = useState(null);
@@ -468,7 +481,8 @@ function App() {
 
   // Loan Functions
   const calculateLoanDetails = (principal, interest, term) => {
-    const totalInterest = principal * (interest / 100) * (term / 12);
+    // সুদ = আসলের শতকরা হার (মেয়াদের উপর নির্ভর করে না); মেয়াদ শুধু কিস্তির সংখ্যা ঠিক করে
+    const totalInterest = principal * (interest / 100);
     const totalAmount = principal + totalInterest;
     const monthlyKisti = totalAmount / term;
     return { totalInterest, totalAmount, monthlyKisti };
@@ -577,7 +591,7 @@ function App() {
     const totalIn = transactions.reduce((s, t) => s + t.amount, 0);
     const activeLoans = loans.filter(l => l.status === 'active');
     const activeLoanAmount = activeLoans.reduce((s, l) => s + l.principal, 0);
-    const interestEarned = loans.reduce((s, l) => s + l.principal * (l.interest / 100) * (l.term / 12), 0);
+    const interestEarned = loans.reduce((s, l) => s + (l.totalAmount - l.principal), 0);
     const totalOut = expenses.reduce((s, e) => s + e.amount, 0);
 
     const byMonth = {};
@@ -690,53 +704,71 @@ function App() {
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
-      <aside className={`bg-gradient-to-b from-gray-50 to-gray-100 text-gray-900 transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'} flex flex-col shadow-xl border-r border-gray-200`}>
-        <div className="p-6 border-b border-gray-200">
-          <h1 className={`text-2xl font-black bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent ${!sidebarOpen && 'text-center'}`}>
-            {sidebarOpen ? '💰 সমিতি' : '💰'}
-          </h1>
-        </div>
-        <nav className="flex-1 mt-8 space-y-2 px-3">
-          {menuItems.map((item) => (
+      {sidebarOpen && <div className="fixed inset-0 bg-black/30 z-30 md:hidden" onClick={() => setSidebarOpen(false)} />}
+      <div className={`relative shrink-0 transition-all duration-300 ${sidebarOpen ? 'w-14 md:w-64' : 'w-14 md:w-20'}`}>
+        <aside className={`bg-gradient-to-b from-gray-50 to-gray-100 text-gray-900 h-full flex flex-col border-r border-gray-200 transition-all duration-300 ${
+          sidebarOpen ? 'max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-52 max-md:shadow-2xl w-full' : 'w-full'
+        }`}>
+          <div className={`h-12 md:h-16 flex items-center border-b border-gray-200 ${sidebarOpen ? 'px-4' : 'justify-center'}`}>
+            <h1 className="text-base md:text-xl font-black bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent">
+              {sidebarOpen ? 'সমিতি' : '৳'}
+            </h1>
+          </div>
+          <nav className={`flex-1 mt-3 md:mt-6 space-y-1 ${sidebarOpen ? 'px-2' : 'px-1'}`}>
+            {menuItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => { setActiveTab(item.id); if (window.innerWidth < 768) setSidebarOpen(false); }}
+                className={`flex items-center rounded-lg text-sm transition duration-200 ${
+                  sidebarOpen ? 'w-full gap-3 px-3 h-10' : 'w-10 h-10 mx-auto justify-center md:w-12'
+                } ${
+                  activeTab === item.id
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'text-gray-500 hover:bg-gray-200 hover:text-teal-700'
+                }`}
+                title={item.label}
+                aria-label={item.label}
+              >
+                <NavIcon id={item.id} />
+                {sidebarOpen && <span className="font-medium">{item.label}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className={`border-t border-gray-200 py-2 ${sidebarOpen ? 'px-2' : 'px-1'}`}>
             <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full text-left px-4 py-3 rounded-lg font-medium transition duration-200 ${
-                activeTab === item.id
-                  ? 'bg-gradient-to-r from-teal-600 to-cyan-500 text-white shadow-lg'
-                  : 'text-gray-700 hover:bg-gray-200 hover:text-teal-700'
+              onClick={() => setShowLogoutConfirm(true)}
+              title="লগআউট"
+              aria-label="লগআউট"
+              className={`flex items-center text-gray-600 hover:bg-teal-50 hover:text-teal-700 transition rounded-lg ${
+                sidebarOpen ? 'w-full gap-3 px-3 h-10 text-sm font-medium' : 'flex-col justify-center w-11 mx-auto py-1 md:w-12 gap-0.5'
               }`}
-              title={item.label}
             >
-              <span className="text-xl mr-3">{item.icon}</span>
-              {sidebarOpen && <span>{item.label}</span>}
+              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+              </svg>
+              <span className={sidebarOpen ? '' : 'text-[8px] leading-none'}>লগআউট</span>
             </button>
-          ))}
-        </nav>
-        <div className="p-4 border-t border-gray-200">
-          <button onClick={() => setShowLogoutConfirm(true)} className="w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-teal-50 hover:text-teal-700 font-medium transition">
-            {sidebarOpen ? '🚪 লগআউট' : '🚪'}
-          </button>
-        </div>
-      </aside>
+          </div>
+        </aside>
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-8 py-5 flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-4">
+        <header className="bg-white border-b border-gray-200 px-3 md:px-8 h-12 md:h-16 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-1 md:gap-4 min-w-0 flex-1">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 hover:bg-gray-100 rounded-lg transition"
+              className="p-1.5 md:p-2 hover:bg-gray-100 rounded-lg transition"
               title="Toggle sidebar"
             >
-              <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              <svg className="w-5 h-5 md:w-6 md:h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">সমিতি ম্যানেজার</h1>
+            <h1 className="text-[15px] md:text-xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent whitespace-nowrap truncate">সমিতি ম্যানেজার</h1>
           </div>
-          <div className="text-sm text-gray-600 font-medium">📅 {new Date().toLocaleDateString('bn-BD')}</div>
+          <div className="text-[11px] md:text-sm text-gray-600 font-medium whitespace-nowrap shrink-0 ml-2"><span className="hidden md:inline">📅 </span>{new Date().toLocaleDateString('bn-BD')}</div>
         </header>
 
         {/* Content */}
@@ -749,24 +781,24 @@ function App() {
               </div>
 
               {/* KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
                 {kpis.map((kpi, idx) => (
                   <div
                     key={idx}
-                    className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-xl transform hover:-translate-y-1 transition duration-200 group"
+                    className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 hover:shadow-xl transform md:hover:-translate-y-1 transition duration-200 group"
                   >
-                    <div className={`bg-gradient-to-br ${kpi.gradient} w-14 h-14 rounded-lg flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition shadow-lg`}>
+                    <div className={`bg-gradient-to-br ${kpi.gradient} w-9 h-9 md:w-14 md:h-14 rounded-lg flex items-center justify-center text-lg md:text-2xl mb-2 md:mb-4 group-hover:scale-110 transition shadow-md`}>
                       {kpi.icon}
                     </div>
                     <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
-                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">{kpi.value < 0 ? '−' : ''}৳{money(Math.abs(kpi.value))}</p>
-                    <p className="text-xs text-gray-500 mt-2 md:mt-3">{kpi.sub}</p>
+                    <p className="text-base md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">{kpi.value < 0 ? '−' : ''}৳{money(Math.abs(kpi.value))}</p>
+                    <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-3 leading-tight">{kpi.sub}</p>
                   </div>
                 ))}
               </div>
 
               {/* Quick Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-3 md:p-6">
                   <p className="text-blue-900 font-semibold text-xs md:text-sm uppercase">সক্রিয় সদস্য</p>
                   <p className="text-2xl md:text-4xl font-black text-blue-600 mt-1 md:mt-2">{members.length}</p>
@@ -1035,22 +1067,22 @@ function App() {
           {activeTab === 'loans' && (
             <div className="p-4 md:p-8 max-w-6xl mx-auto">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                <h2 className="text-2xl md:text-3xl font-bold text-gray-900">💳 লোন ব্যবস্থাপনা</h2>
+                <h2 className="text-xl md:text-3xl font-bold text-gray-900">💳 লোন ব্যবস্থাপনা</h2>
                 <button
                   onClick={() => setShowLoanForm(!showLoanForm)}
-                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition text-sm md:text-base"
+                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 h-9 rounded-lg font-medium text-sm hover:shadow-lg transition"
                 >
                   + নতুন লোন
                 </button>
               </div>
 
               {/* Active/Completed/History Toggle */}
-              <div className="flex gap-2 md:gap-3 mb-6 flex-wrap">
+              <div className="flex gap-2 md:gap-3 mb-4 md:mb-6 flex-wrap">
                 <button
                   onClick={() => setLoanView('active')}
-                  className={`px-3 md:px-4 py-2 rounded-lg font-medium text-sm transition text-sm md:text-base ${
+                  className={`px-3 h-8 md:h-9 rounded-lg font-medium text-xs md:text-sm transition ${
                     loanView === 'active'
-                      ? 'bg-teal-600 text-white shadow-lg'
+                      ? 'bg-teal-600 text-white'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                   }`}
                 >
@@ -1058,9 +1090,9 @@ function App() {
                 </button>
                 <button
                   onClick={() => setLoanView('completed')}
-                  className={`px-3 md:px-4 py-2 rounded-lg font-medium text-sm transition text-sm md:text-base ${
+                  className={`px-3 h-8 md:h-9 rounded-lg font-medium text-xs md:text-sm transition ${
                     loanView === 'completed'
-                      ? 'bg-green-600 text-white shadow-lg'
+                      ? 'bg-teal-600 text-white'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                   }`}
                 >
@@ -1068,9 +1100,9 @@ function App() {
                 </button>
                 <button
                   onClick={() => setLoanView('history')}
-                  className={`px-3 md:px-4 py-2 rounded-lg font-medium text-sm transition text-sm md:text-base ${
+                  className={`px-3 h-8 md:h-9 rounded-lg font-medium text-xs md:text-sm transition ${
                     loanView === 'history'
-                      ? 'bg-blue-600 text-white shadow-lg'
+                      ? 'bg-teal-600 text-white'
                       : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                   }`}
                 >
@@ -1080,40 +1112,40 @@ function App() {
 
               {/* Loan Form */}
               {showLoanForm && (
-                <div className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 mb-8 shadow-sm">
-                  <h3 className="text-lg font-bold text-gray-900 mb-6">লোন তৈরি করুন</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                    <div>
-                      <label className="block font-semibold text-gray-900 mb-2">সদস্য নির্বাচন:</label>
+                <div className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 mb-6 shadow-sm">
+                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-5">নতুন লোন</h3>
+                  <div className="grid grid-cols-2 gap-3 md:gap-5">
+                    <div className="col-span-2">
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">সদস্য</label>
                       <select
                         value={loanForm.memberId}
                         onChange={(e) => setLoanForm({ ...loanForm, memberId: e.target.value })}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                       >
-                        <option value="">-- সদস্য বেছে নিন --</option>
+                        <option value="">সদস্য বেছে নিন</option>
                         {members.map(m => (
                           <option key={m.id} value={m.id}>{m.name}</option>
                         ))}
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block font-semibold text-gray-900 mb-2">লোনের পরিমাণ:</label>
+                    <div className="col-span-2">
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">লোনের পরিমাণ (টাকা)</label>
                       <input
                         type="number" step="0.01"
                         value={loanForm.principal}
                         onChange={(e) => setLoanForm({ ...loanForm, principal: e.target.value })}
-                        placeholder="টাকা"
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        placeholder="যেমন: ১০০০০"
+                        className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-gray-900 mb-2">সুদের হার (%):</label>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">সুদের হার</label>
                       <select
                         value={loanForm.interest}
                         onChange={(e) => setLoanForm({ ...loanForm, interest: parseInt(e.target.value) })}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                       >
                         {loanInterestRates.split(',').map((rate) => (
                           <option key={rate} value={parseInt(rate)}>{rate}%</option>
@@ -1122,11 +1154,11 @@ function App() {
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-gray-900 mb-2">মেয়াদ (মাস):</label>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">কত মাসে শোধ</label>
                       <select
                         value={loanForm.term}
                         onChange={(e) => setLoanForm({ ...loanForm, term: parseInt(e.target.value) })}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                       >
                         {loanTerms.split(',').map((term) => (
                           <option key={term} value={parseInt(term)}>{term} মাস</option>
@@ -1136,7 +1168,7 @@ function App() {
                   </div>
 
                   {loanForm.principal && (
-                    <div className="mt-6 p-4 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border border-teal-200">
+                    <div className="mt-3 md:mt-5 p-3 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border border-teal-200">
                       {(() => {
                         const { totalInterest, totalAmount, monthlyKisti } = calculateLoanDetails(
                           parseFloat(loanForm.principal),
@@ -1144,22 +1176,22 @@ function App() {
                           loanForm.term
                         );
                         return (
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                          <div className="grid grid-cols-4 gap-1 md:gap-4 text-center">
                             <div>
-                              <p className="text-xs text-gray-600">সুদ</p>
-                              <p className="text-lg font-bold text-gray-900">৳{money(totalInterest)}</p>
+                              <p className="text-[10px] md:text-xs text-gray-600">সুদ</p>
+                              <p className="text-xs md:text-lg font-bold text-gray-900">৳{money(totalInterest)}</p>
                             </div>
                             <div>
-                              <p className="text-xs text-gray-600">মোট</p>
-                              <p className="text-lg font-bold text-gray-900">৳{money(totalAmount)}</p>
+                              <p className="text-[10px] md:text-xs text-gray-600">মোট</p>
+                              <p className="text-xs md:text-lg font-bold text-gray-900">৳{money(totalAmount)}</p>
                             </div>
                             <div>
-                              <p className="text-xs text-gray-600">মাসিক</p>
-                              <p className="text-lg font-bold text-teal-600">৳{money(monthlyKisti)}</p>
+                              <p className="text-[10px] md:text-xs text-gray-600">কিস্তি প্রতি</p>
+                              <p className="text-xs md:text-lg font-bold text-teal-600">৳{money(monthlyKisti)}</p>
                             </div>
                             <div>
-                              <p className="text-xs text-gray-600">কিস্তি</p>
-                              <p className="text-lg font-bold text-gray-900">{loanForm.term}</p>
+                              <p className="text-[10px] md:text-xs text-gray-600">কিস্তি সংখ্যা</p>
+                              <p className="text-xs md:text-lg font-bold text-gray-900">{loanForm.term}</p>
                             </div>
                           </div>
                         );
@@ -1167,18 +1199,18 @@ function App() {
                     </div>
                   )}
 
-                  <div className="mt-6 flex gap-3">
-                    <button
-                      onClick={createLoan}
-                      className="flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-2 md:py-3 rounded-lg font-semibold hover:shadow-lg transition"
-                    >
-                      ✓ লোন তৈরি করুন
-                    </button>
+                  <div className="mt-3 md:mt-5 flex gap-2 justify-end">
                     <button
                       onClick={() => setShowLoanForm(false)}
-                      className="flex-1 bg-gray-300 text-gray-900 py-2 md:py-3 rounded-lg font-semibold hover:bg-gray-400 transition"
+                      className="px-4 h-9 bg-gray-100 text-gray-700 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 transition"
                     >
-                      ✕ বাতিল
+                      বাতিল
+                    </button>
+                    <button
+                      onClick={createLoan}
+                      className="px-5 h-9 bg-gradient-to-r from-teal-600 to-cyan-500 text-white rounded-lg text-sm font-semibold hover:shadow-lg transition"
+                    >
+                      ✓ লোন তৈরি করুন
                     </button>
                   </div>
                 </div>
@@ -1364,7 +1396,7 @@ function App() {
 
                 <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-5 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সুদ আয়</p>
-                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => { const int = l.principal * (l.interest / 100) * (l.term / 12); return sum + int; }, 0))}</p>
+                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => sum + (l.totalAmount - l.principal), 0))}</p>
                   <p className="text-xs text-gray-500 mt-2">সব লোন থেকে</p>
                 </div>
 
