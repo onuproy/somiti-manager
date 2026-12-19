@@ -663,11 +663,9 @@ function App() {
 
               {/* Loans Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-max">
-                {loans.map((loan) => {
-                  const isExpanded = expandedLoanId === loan.id;
-                  return (
+                {loans.map((loan) => (
                   <div
-                    key={`loan-${loan.id}`}
+                    key={loan.id}
                     className="bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg transition cursor-pointer"
                   >
                     {/* Card Header - Click to expand */}
@@ -696,12 +694,12 @@ function App() {
 
                       <div className="text-center">
                         <p className="text-sm font-bold text-gray-900">মাসিক: ৳{loan.monthlyKisti.toLocaleString()}</p>
-                        <p className="text-xs text-gray-600 mt-1">{isExpanded ? '▲ বিস্তারিত দেখুন' : '▼ বিস্তারিত দেখুন'}</p>
+                        <p className="text-xs text-gray-600 mt-1">{expandedLoanId === loan.id ? '▲ বিস্তারিত দেখুন' : '▼ বিস্তারিত দেখুন'}</p>
                       </div>
                     </div>
 
                     {/* Expanded Details */}
-                    {isExpanded && (
+                    {expandedLoanId === loan.id && (
                       <div className="border-t-2 border-gray-200 p-4 bg-gradient-to-b from-gray-50 to-white">
                         {/* Summary */}
                         <div className="grid grid-cols-2 gap-3 mb-4 pb-4 border-b border-gray-200">
@@ -775,8 +773,7 @@ function App() {
                       </div>
                     )}
                   </div>
-                  );
-                })}
+                ))}
               </div>
             </div>
           )}
