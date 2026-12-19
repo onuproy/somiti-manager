@@ -193,7 +193,14 @@ function App() {
   const [savedTerms, setSavedTerms] = useState(false);
 
   // Members State
-  const [members, setMembers] = useState([]);
+  const [memberRows, setMembers] = useState([]);
+  const [contributions, setContributions] = useState([]);
+  // এই মাসের জমা আছে কি না, তা থেকেই পেমেন্ট স্ট্যাটাস নির্ধারিত হয়
+  const currentMonth = dhakaNow().date.slice(0, 7);
+  const members = memberRows.map(m => ({
+    ...m,
+    status: contributions.some(c => c.memberId === m.id && c.month === currentMonth) ? 'paid' : 'pending',
+  }));
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', mobile: '' });
   const [editingId, setEditingId] = useState(null);
@@ -233,7 +240,6 @@ function App() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Contribution History
-  const [contributions, setContributions] = useState([]);
   const [showContributionHistory, setShowContributionHistory] = useState(null);
   const [contributionForm, setContributionForm] = useState({ month: dhakaNow().date.slice(0, 7), amount: 1000, date: dhakaNow().date });
   const [savingContribution, setSavingContribution] = useState(false);
@@ -470,16 +476,6 @@ function App() {
     setLoanRows(loanRows.filter(l => l.memberId !== id));
   };
 
-  const toggleStatus = async (id) => {
-    const member = members.find(m => m.id === id);
-    const status = member.status === 'paid' ? 'pending' : 'paid';
-    const { error } = await supabase.from('members').update({ status }).eq('id', id);
-    if (error) {
-      alert('স্ট্যাটাস বদলানো যায়নি: ' + error.message);
-      return;
-    }
-    setMembers(members.map(m => (m.id === id ? { ...m, status } : m)));
-  };
 
   // Loan Functions
   const calculateLoanDetails = (principal, interest, term) => {
@@ -534,7 +530,7 @@ function App() {
   };
 
   const paidCount = members.filter(m => m.status === 'paid').length;
-  const totalCollection = paidCount * monthlyContribution;
+  const totalCollection = contributions.filter(c => c.month === currentMonth).reduce((sum, c) => sum + c.amount, 0);
 
   // Dashboard figures, all derived from the live lists
   const totalContributions = contributions.reduce((s, c) => s + c.amount, 0);
@@ -974,23 +970,13 @@ function App() {
                       <p className="text-lg md:text-xl font-bold text-teal-600">৳{money(monthlyContribution)}</p>
                     </div>
 
-                    {/* Status Toggle - Simpler */}
+                    {/* এই মাসের জমার অবস্থা (জমা যোগ করলে নিজে থেকেই বদলায়) */}
                     <div className="mb-3">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <button
-                          onClick={() => toggleStatus(member.id)}
-                          className={`relative inline-flex h-5 w-10 items-center rounded-full transition ${
-                            member.status === 'paid' ? 'bg-green-300' : 'bg-orange-300'
-                          }`}
-                        >
-                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
-                            member.status === 'paid' ? 'translate-x-5' : 'translate-x-0.5'
-                          }`}/>
-                        </button>
-                        <span className="text-xs font-medium text-gray-700">
-                          {member.status === 'paid' ? 'পেমেন্ট হয়েছে' : 'পেন্ডিং'}
-                        </span>
-                      </label>
+                      <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                        member.status === 'paid' ? 'bg-green-50 text-green-700 border-green-200' : 'bg-orange-50 text-orange-700 border-orange-200'
+                      }`}>
+                        {member.status === 'paid' ? '✓ এই মাসের জমা হয়েছে' : '⏳ এই মাসের জমা বাকি'}
+                      </span>
                     </div>
 
                     {/* Only show Contribution History button - NO Edit/Delete in Members tab */}
