@@ -665,7 +665,11 @@ function App() {
                 {loans.map((loan) => (
                   <div
                     key={loan.id}
-                    className="bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition cursor-pointer"
+                    className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden transition cursor-pointer ${
+                      expandedLoanId === loan.id
+                        ? 'hover:shadow-lg'
+                        : 'hover:shadow-lg hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50'
+                    }`}
                   >
                     {/* Card Header - Click to expand */}
                     <div
