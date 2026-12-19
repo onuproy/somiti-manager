@@ -30,6 +30,15 @@ function App() {
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({ name: '', mobile: '' });
 
+  // Transaction History
+  const [transactions, setTransactions] = useState([
+    { id: 1, memberId: 1, memberName: 'রহিম আহমেদ', amount: 1000, date: '2026-12-15', month: 'ডিসেম্বর', type: 'payment' },
+    { id: 2, memberId: 2, memberName: 'করিম খান', amount: 1000, date: '2026-12-14', month: 'ডিসেম্বর', type: 'payment' },
+    { id: 3, memberId: 1, memberName: 'রহিম আহমেদ', amount: 1000, date: '2026-11-15', month: 'নভেম্বর', type: 'payment' },
+    { id: 4, memberId: 3, memberName: 'ফাতিমা আক্তার', amount: 500, date: '2026-11-20', month: 'নভেম্বর', type: 'partial' },
+  ]);
+  const [selectedMonth, setSelectedMonth] = useState('সব');
+
   const chartData = [
     { month: 'জানু', collection: 10000, expense: 500 },
     { month: 'ফেব', collection: 12000, expense: 600 },
@@ -461,6 +470,114 @@ function App() {
                     <p className="text-xs text-gray-600 mt-2">৳{loan.paid.toLocaleString()} / ৳{loan.amount.toLocaleString()} প্রদান করা হয়েছে</p>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'reports' && (
+            <div className="p-4 md:p-8 max-w-6xl mx-auto">
+              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">📋 রিপোর্ট</h2>
+
+              {/* Month Filter */}
+              <div className="mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center">
+                <label className="font-semibold text-gray-900">মাস নির্বাচন করুন:</label>
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option>সব</option>
+                  <option>ডিসেম্বর</option>
+                  <option>নভেম্বর</option>
+                  <option>অক্টোবর</option>
+                </select>
+              </div>
+
+              {/* Member-wise Summary */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                {members.map((member) => {
+                  const memberTransactions = transactions.filter(t =>
+                    t.memberId === member.id && (selectedMonth === 'সব' || t.month === selectedMonth)
+                  );
+                  const totalPaid = memberTransactions.reduce((sum, t) => sum + t.amount, 0);
+                  const expectedAmount = monthlyContribution * (selectedMonth === 'সব' ? memberTransactions.length : 1);
+
+                  return (
+                    <div key={member.id} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg transition">
+                      <div className="flex justify-between items-start mb-4">
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900">{member.name}</h3>
+                          <p className="text-sm text-gray-600">{member.mobile}</p>
+                        </div>
+                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                          member.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                        }`}>
+                          {member.status === 'paid' ? '✓ পেমেন্ট' : '✕ বাকি'}
+                        </span>
+                      </div>
+
+                      <div className="space-y-3 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">মোট পেমেন্ট:</span>
+                          <span className="font-bold text-gray-900">৳{totalPaid.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">প্রত্যাশিত:</span>
+                          <span className="font-bold text-gray-900">৳{expectedAmount.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">বাকি:</span>
+                          <span className={`font-bold ${totalPaid >= expectedAmount ? 'text-green-600' : 'text-red-600'}`}>
+                            ৳{(expectedAmount - totalPaid).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      {memberTransactions.length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-gray-200">
+                          <p className="text-xs font-semibold text-gray-900 mb-2">লেনদেন:</p>
+                          <ul className="text-xs space-y-1">
+                            {memberTransactions.map((trans) => (
+                              <li key={trans.id} className="text-gray-600 flex justify-between">
+                                <span>{trans.month} - ৳{trans.amount.toLocaleString()}</span>
+                                <span className="text-green-600 font-semibold">✓</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Transaction History */}
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                <div className="px-6 py-4 bg-gradient-to-r from-teal-50 to-cyan-50 border-b border-gray-200">
+                  <h3 className="text-lg font-bold text-gray-900">📝 লেনদেনের ইতিহাস</h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 border-b border-gray-100">
+                      <tr>
+                        <th className="px-4 py-3 text-left font-semibold text-gray-900">নাম</th>
+                        <th className="px-4 py-3 text-left font-semibold text-gray-900">মাস</th>
+                        <th className="px-4 py-3 text-left font-semibold text-gray-900">তারিখ</th>
+                        <th className="px-4 py-3 text-right font-semibold text-gray-900">পরিমাণ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(selectedMonth === 'সব' ? transactions : transactions.filter(t => t.month === selectedMonth)).map((trans) => (
+                        <tr key={trans.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
+                          <td className="px-4 py-3 font-medium text-gray-900">{trans.memberName}</td>
+                          <td className="px-4 py-3 text-gray-600">{trans.month}</td>
+                          <td className="px-4 py-3 text-gray-600 text-xs">{trans.date}</td>
+                          <td className="px-4 py-3 text-right font-bold text-gray-900">৳{trans.amount.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
