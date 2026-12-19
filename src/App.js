@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -7,7 +7,15 @@ import './App.css';
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    const savedLogin = localStorage.getItem('isLoggedIn');
+    const loginTime = localStorage.getItem('loginTime');
+    if (savedLogin === 'true' && loginTime) {
+      const elapsed = (Date.now() - parseInt(loginTime)) / (1000 * 60);
+      return elapsed < 30; // 30 minute session
+    }
+    return false;
+  });
 
   // Settings
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
@@ -129,6 +137,32 @@ function App() {
 
   // Logout confirmation
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  // Session management
+  useEffect(() => {
+    if (isLoggedIn) {
+      localStorage.setItem('isLoggedIn', 'true');
+      localStorage.setItem('loginTime', Date.now().toString());
+    } else {
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('loginTime');
+    }
+  }, [isLoggedIn]);
+
+  // Session timeout check
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const loginTime = localStorage.getItem('loginTime');
+      if (loginTime && isLoggedIn) {
+        const elapsed = (Date.now() - parseInt(loginTime)) / (1000 * 60);
+        if (elapsed >= 30) {
+          setIsLoggedIn(false);
+          alert('Session expired after 30 minutes of login.');
+        }
+      }
+    }, 60000); // Check every minute
+    return () => clearInterval(interval);
+  }, [isLoggedIn]);
 
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
