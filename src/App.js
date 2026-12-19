@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import jsPDF from 'jspdf';
+import { createClient } from '@supabase/supabase-js';
 import './App.css';
+
+const supabase = createClient(
+  process.env.REACT_APP_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qzhvjdhhhqhsyvdhesty.supabase.co',
+  process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_i6bPJyy_eMF9Oa7nZjMjRg_UaSF5xEF'
+);
 
 function App() {
   // ===================== CALCULATIONS =====================
@@ -15,6 +21,22 @@ function App() {
     return { totalCollection, totalExpenses, activeLoanAmount, totalInterest, availableFund };
   };
   // =========================================================
+
+  // Fetch members from Supabase
+  useEffect(() => {
+    const fetchMembers = async () => {
+      try {
+        const { data, error } = await supabase.from('members').select('*');
+        if (error) throw error;
+        if (data && data.length > 0) {
+          setMembers(data.map(m => ({ id: m.id, name: m.name, status: m.status, mobile: m.mobile })));
+        }
+      } catch (err) {
+        console.log('Using local members:', err.message);
+      }
+    };
+    fetchMembers();
+  }, []);
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
