@@ -10,17 +10,6 @@ const supabase = createClient(
 );
 
 function App() {
-  // ===================== CALCULATIONS =====================
-  // Calculate totals dynamically from state
-  const calculateTotals = (members, contributions, expenses, loans) => {
-    const totalCollection = contributions.reduce((sum, c) => sum + c.amount, 0);
-    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
-    const activeLoanAmount = loans.filter(l => l.status !== 'completed').reduce((sum, l) => sum + l.totalAmount, 0);
-    const totalInterest = loans.reduce((sum, l) => sum + (l.totalAmount - l.principalAmount), 0);
-    const availableFund = totalCollection - totalExpenses - activeLoanAmount;
-    return { totalCollection, totalExpenses, activeLoanAmount, totalInterest, availableFund };
-  };
-  // =========================================================
 
   // Fetch members from Supabase
   useEffect(() => {
@@ -252,13 +241,6 @@ function App() {
   const startEdit = (member) => {
     setEditingId(member.id);
     setEditData({ name: member.name, mobile: member.mobile });
-  };
-
-  const saveEdit = (id) => {
-    setMembers(members.map(m =>
-      m.id === id ? { ...m, name: editData.name, mobile: editData.mobile } : m
-    ));
-    setEditingId(null);
   };
 
   const deleteMember = (id) => {
