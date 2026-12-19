@@ -219,8 +219,8 @@ function App() {
 
         <div className="relative bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md backdrop-blur-xl bg-opacity-95">
           <div className="text-center mb-8">
-            <div className="text-5xl mb-4 inline-block bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent">💰</div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent mb-2">সমিতি ম্যানেজার</h1>
+            <div className="text-6xl mb-4">🏦</div>
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent mb-2 leading-tight">সমিতি ম্যানেজার</h1>
             <p className="text-gray-600 text-sm">আপনার সমিতির আর্থিক ব্যবস্থাপনা সহজ করুন</p>
           </div>
 
