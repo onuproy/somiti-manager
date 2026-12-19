@@ -10,34 +10,45 @@ const supabase = createClient(
 );
 
 function App() {
-
-  // Fetch members from Supabase
-  useEffect(() => {
-    const fetchMembers = async () => {
-      try {
-        const { data, error } = await supabase.from('members').select('*');
-        if (error) throw error;
-        if (data && data.length > 0) {
-          setMembers(data.map(m => ({ id: m.id, name: m.name, status: m.status, mobile: m.mobile })));
-        }
-      } catch (err) {
-        console.log('Using local members:', err.message);
-      }
-    };
-    fetchMembers();
-  }, []);
-
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    const savedLogin = localStorage.getItem('isLoggedIn');
-    const loginTime = localStorage.getItem('loginTime');
-    if (savedLogin === 'true' && loginTime) {
-      const elapsed = (Date.now() - parseInt(loginTime)) / (1000 * 60);
-      return elapsed < 30; // 30 minute session
+
+  // Auth
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
+  const isLoggedIn = !!session;
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoggingIn(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword });
+    setLoggingIn(false);
+    if (error) {
+      setLoginError('ইমেইল বা পাসওয়ার্ড ভুল');
+      return;
     }
-    return false;
-  });
+    localStorage.setItem('loginTime', Date.now().toString());
+    setLoginPassword('');
+  };
+
+  const handleLogout = async () => {
+    localStorage.removeItem('loginTime');
+    await supabase.auth.signOut();
+  };
 
   // Settings
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
@@ -51,22 +62,25 @@ function App() {
   const [savedTerms, setSavedTerms] = useState(false);
 
   // Members State
-  const [members, setMembers] = useState([
-    { id: 1, name: 'রহিম আহমেদ', status: 'paid', mobile: '01712345678' },
-    { id: 2, name: 'করিম খান', status: 'paid', mobile: '01812345678' },
-    { id: 3, name: 'ফাতিমা আক্তার', status: 'pending', mobile: '01912345678' },
-    { id: 4, name: 'সালিম মিয়া', status: 'paid', mobile: '01512345678' },
-    { id: 5, name: 'নাজমা বেগম', status: 'paid', mobile: '01612345678' },
-    { id: 6, name: 'হাসান মিয়া', status: 'paid', mobile: '01412345678' },
-    { id: 7, name: 'আয়শা খাতুন', status: 'pending', mobile: '01312345678' },
-    { id: 8, name: 'মুসা আহমেদ', status: 'paid', mobile: '01212345678' },
-    { id: 9, name: 'জামিলা বেগম', status: 'paid', mobile: '01112345678' },
-    { id: 10, name: 'আলী খান', status: 'paid', mobile: '01612345679' },
-  ]);
+  const [members, setMembers] = useState([]);
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', mobile: '' });
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({ name: '', mobile: '' });
+
+  useEffect(() => {
+    if (!session) {
+      setMembers([]);
+      return;
+    }
+    supabase.from('members').select('id, name, mobile, status').order('id').then(({ data, error }) => {
+      if (error) {
+        alert('সদস্য লোড করা যায়নি: ' + error.message);
+        return;
+      }
+      setMembers(data);
+    });
+  }, [session]);
 
   // Transaction History
   const [transactions] = useState([
@@ -187,30 +201,20 @@ function App() {
     localStorage.setItem('contributions', JSON.stringify(contributions));
   }, [contributions]);
 
-  // Session management
-  useEffect(() => {
-    if (isLoggedIn) {
-      localStorage.setItem('isLoggedIn', 'true');
-      localStorage.setItem('loginTime', Date.now().toString());
-    } else {
-      localStorage.removeItem('isLoggedIn');
-      localStorage.removeItem('loginTime');
-    }
-  }, [isLoggedIn]);
-
-  // Session timeout check
+  // Sign out 30 minutes after login
   useEffect(() => {
     const interval = setInterval(() => {
       const loginTime = localStorage.getItem('loginTime');
       if (loginTime && isLoggedIn) {
         const elapsed = (Date.now() - parseInt(loginTime)) / (1000 * 60);
         if (elapsed >= 30) {
-          setIsLoggedIn(false);
+          handleLogout();
           alert('Session expired after 30 minutes of login.');
         }
       }
-    }, 60000); // Check every minute
+    }, 60000);
     return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn]);
 
   const menuItems = [
@@ -223,17 +227,21 @@ function App() {
   ];
 
   // Members Functions
-  const addMember = () => {
+  const addMember = async () => {
     if (!newMember.name || !newMember.mobile) {
       alert('দয়া করে সব তথ্য পূরণ করুন');
       return;
     }
-    setMembers([...members, {
-      id: Date.now(),
-      name: newMember.name,
-      mobile: newMember.mobile,
-      status: 'pending'
-    }]);
+    const { data, error } = await supabase
+      .from('members')
+      .insert({ name: newMember.name, mobile: newMember.mobile, status: 'pending' })
+      .select('id, name, mobile, status')
+      .single();
+    if (error) {
+      alert('সদস্য যোগ করা যায়নি: ' + error.message);
+      return;
+    }
+    setMembers([...members, data]);
     setNewMember({ name: '', mobile: '' });
     setShowAddMember(false);
   };
@@ -243,16 +251,37 @@ function App() {
     setEditData({ name: member.name, mobile: member.mobile });
   };
 
-  const deleteMember = (id) => {
-    if (window.confirm('সদস্য মুছে ফেলতে চান?')) {
-      setMembers(members.filter(m => m.id !== id));
+  const saveEdit = async (id) => {
+    const { error } = await supabase
+      .from('members')
+      .update({ name: editData.name, mobile: editData.mobile })
+      .eq('id', id);
+    if (error) {
+      alert('সংরক্ষণ করা যায়নি: ' + error.message);
+      return;
     }
+    setMembers(members.map(m => (m.id === id ? { ...m, name: editData.name, mobile: editData.mobile } : m)));
+    setEditingId(null);
   };
 
-  const toggleStatus = (id) => {
-    setMembers(members.map(m =>
-      m.id === id ? { ...m, status: m.status === 'paid' ? 'pending' : 'paid' } : m
-    ));
+  const deleteMember = async (id) => {
+    const { error } = await supabase.from('members').delete().eq('id', id);
+    if (error) {
+      alert('মুছে ফেলা যায়নি: ' + error.message);
+      return;
+    }
+    setMembers(members.filter(m => m.id !== id));
+  };
+
+  const toggleStatus = async (id) => {
+    const member = members.find(m => m.id === id);
+    const status = member.status === 'paid' ? 'pending' : 'paid';
+    const { error } = await supabase.from('members').update({ status }).eq('id', id);
+    if (error) {
+      alert('স্ট্যাটাস বদলানো যায়নি: ' + error.message);
+      return;
+    }
+    setMembers(members.map(m => (m.id === id ? { ...m, status } : m)));
   };
 
   // Loan Functions
@@ -299,6 +328,10 @@ function App() {
   const paidCount = members.filter(m => m.status === 'paid').length;
   const totalCollection = paidCount * monthlyContribution;
 
+  if (!authReady) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">লোড হচ্ছে...</div>;
+  }
+
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-teal-600 via-cyan-500 to-teal-500 flex items-center justify-center p-4">
@@ -314,23 +347,20 @@ function App() {
             <p className="text-gray-600 text-sm">আপনার সমিতির আর্থিক ব্যবস্থাপনা সহজ করুন</p>
           </div>
 
-          <form onSubmit={(e) => { e.preventDefault(); setIsLoggedIn(true); }} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">ইমেইল</label>
-              <input type="email" defaultValue="admin@somiti.com" className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="আপনার ইমেইল" />
+              <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="আপনার ইমেইল" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">পাসওয়ার্ড</label>
-              <input type="password" defaultValue="password" className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="পাসওয়ার্ড" />
+              <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="পাসওয়ার্ড" />
             </div>
-            <button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white py-3 rounded-lg font-semibold hover:shadow-lg transform hover:scale-105 transition duration-200">
-              প্রবেশ করুন
+            {loginError && <p className="text-sm text-red-600">{loginError}</p>}
+            <button type="submit" disabled={loggingIn} className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition duration-200 disabled:opacity-60">
+              {loggingIn ? 'প্রবেশ করা হচ্ছে...' : 'প্রবেশ করুন'}
             </button>
           </form>
-
-          <div className="mt-6 text-center text-sm text-gray-600">
-            <p>Demo credentials প্রদত্ত - প্রবেশ করতে ক্লিক করুন</p>
-          </div>
         </div>
       </div>
     );
@@ -1224,6 +1254,40 @@ function App() {
                         </thead>
                         <tbody>
                           {members.map((member) => (
+                            editingId === member.id ? (
+                            <tr key={member.id} className="border-b border-gray-200 bg-teal-50">
+                              <td className="px-4 py-3">
+                                <input
+                                  type="text"
+                                  value={editData.name}
+                                  onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                                  className="w-full px-2 py-1 rounded border border-teal-400 focus:outline-none text-sm"
+                                />
+                              </td>
+                              <td className="px-4 py-3">
+                                <input
+                                  type="tel"
+                                  value={editData.mobile}
+                                  onChange={(e) => setEditData({ ...editData, mobile: e.target.value })}
+                                  className="w-full px-2 py-1 rounded border border-teal-400 focus:outline-none text-xs"
+                                />
+                              </td>
+                              <td className="px-4 py-3 flex gap-2">
+                                <button
+                                  onClick={() => saveEdit(member.id)}
+                                  className="bg-teal-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-teal-700"
+                                >
+                                  ✓ সংরক্ষণ
+                                </button>
+                                <button
+                                  onClick={() => setEditingId(null)}
+                                  className="bg-gray-200 text-gray-800 px-3 py-1 rounded text-xs font-medium hover:bg-gray-300"
+                                >
+                                  ✕ বাতিল
+                                </button>
+                              </td>
+                            </tr>
+                            ) : (
                             <tr key={member.id} className="border-b border-gray-200 hover:bg-gray-50">
                               <td className="px-4 py-3 font-medium text-gray-900">{member.name}</td>
                               <td className="px-4 py-3 text-gray-600 text-xs">{member.mobile}</td>
@@ -1246,6 +1310,7 @@ function App() {
                                 </button>
                               </td>
                             </tr>
+                            )
                           ))}
                         </tbody>
                       </table>
@@ -1522,7 +1587,7 @@ function App() {
                   <button
                     onClick={() => {
                       setShowLogoutConfirm(false);
-                      setIsLoggedIn(false);
+                      handleLogout();
                     }}
                     className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 hover:shadow-lg text-white px-4 py-2 rounded-lg font-medium transition text-sm"
                   >
