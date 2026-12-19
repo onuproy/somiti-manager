@@ -10,6 +10,10 @@ function App() {
   // Settings
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
   const [tempContribution, setTempContribution] = useState(1000);
+  const [loanInterestRates, setLoanInterestRates] = useState('5,8,10,12,15');
+  const [tempLoanInterestRates, setTempLoanInterestRates] = useState('5,8,10,12,15');
+  const [loanTerms, setLoanTerms] = useState('3,6,8,12');
+  const [tempLoanTerms, setTempLoanTerms] = useState('3,6,8,12');
   const [savedMessage, setSavedMessage] = useState(false);
 
   // Members State
@@ -582,11 +586,9 @@ function App() {
                         onChange={(e) => setLoanForm({ ...loanForm, interest: parseInt(e.target.value) })}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                       >
-                        <option value={5}>5%</option>
-                        <option value={8}>8%</option>
-                        <option value={10}>10%</option>
-                        <option value={12}>12%</option>
-                        <option value={15}>15%</option>
+                        {loanInterestRates.split(',').map((rate) => (
+                          <option key={rate} value={parseInt(rate)}>{rate}%</option>
+                        ))}
                       </select>
                     </div>
 
@@ -597,10 +599,9 @@ function App() {
                         onChange={(e) => setLoanForm({ ...loanForm, term: parseInt(e.target.value) })}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                       >
-                        <option value={3}>3 মাস</option>
-                        <option value={6}>6 মাস</option>
-                        <option value={8}>8 মাস</option>
-                        <option value={12}>12 মাস</option>
+                        {loanTerms.split(',').map((term) => (
+                          <option key={term} value={parseInt(term)}>{term} মাস</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -843,6 +844,60 @@ function App() {
                     <p className="text-sm text-green-600 mt-3 font-semibold">✓ সেভ হয়েছে!</p>
                   )}
                   <p className="text-sm text-blue-600 mt-4">ন্যূনতম পেমেন্ট: ৳{monthlyContribution.toLocaleString()} × {members.length} সদস্য = ৳{(monthlyContribution * members.length).toLocaleString()}</p>
+                </div>
+
+                {/* Loan Interest Rates */}
+                <div className="mb-6 md:mb-8">
+                  <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
+                    লোন সুদের হার (%)
+                  </label>
+                  <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">কমা (,) দিয়ে আলাদা করুন। যেমন: 5,8,10,12,15</p>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 md:gap-3">
+                    <input
+                      type="text"
+                      value={tempLoanInterestRates}
+                      onChange={(e) => setTempLoanInterestRates(e.target.value)}
+                      className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold flex-1"
+                    />
+                    <button
+                      onClick={() => {
+                        setLoanInterestRates(tempLoanInterestRates);
+                        setSavedMessage(true);
+                        setTimeout(() => setSavedMessage(false), 2000);
+                      }}
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                    >
+                      ✓ সংরক্ষণ করুন
+                    </button>
+                  </div>
+                  <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanInterestRates}</p>
+                </div>
+
+                {/* Loan Terms */}
+                <div className="mb-6 md:mb-8">
+                  <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
+                    লোন মেয়াদ (মাস)
+                  </label>
+                  <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">কমা (,) দিয়ে আলাদা করুন। যেমন: 3,6,8,12</p>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 md:gap-3">
+                    <input
+                      type="text"
+                      value={tempLoanTerms}
+                      onChange={(e) => setTempLoanTerms(e.target.value)}
+                      className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold flex-1"
+                    />
+                    <button
+                      onClick={() => {
+                        setLoanTerms(tempLoanTerms);
+                        setSavedMessage(true);
+                        setTimeout(() => setSavedMessage(false), 2000);
+                      }}
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                    >
+                      ✓ সংরক্ষণ করুন
+                    </button>
+                  </div>
+                  <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanTerms}</p>
                 </div>
               </div>
             </div>
