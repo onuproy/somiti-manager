@@ -867,10 +867,10 @@ function App() {
           )}
 
           {activeTab === 'members' && (
-            <div className="p-4 md:p-8 max-w-full md:max-w-6xl mx-auto">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 md:mb-8">
+            <div className="p-3 md:p-8 max-w-full md:max-w-6xl mx-auto">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 md:mb-8">
                 <div>
-                  <h2 className="text-2xl md:text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
+                  <h2 className="text-xl md:text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
                   <div className="flex flex-wrap gap-2 mt-2">
                     <span className={PILL}>মোট: {members.length} জন</span>
                     <span className={PILL_GREEN}>পেমেন্ট পাওয়া: {paidCount}</span>
@@ -879,7 +879,7 @@ function App() {
                 </div>
                 <button
                   onClick={() => setShowAddMember(!showAddMember)}
-                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-4 py-2 rounded-lg font-medium text-sm text-sm md:text-base hover:shadow-lg transition whitespace-nowrap"
+                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 h-9 rounded-lg font-medium text-sm hover:shadow-lg transition whitespace-nowrap"
                 >
                   {showAddMember ? '✕ বাতিল' : '+ নতুন সদস্য'}
                 </button>
@@ -895,19 +895,19 @@ function App() {
                       placeholder="সদস্যের নাম"
                       value={newMember.name}
                       onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
-                      className="px-3 md:px-4 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                      className="h-9 px-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                     />
                     <input
                       type="tel"
                       placeholder="মোবাইল নম্বর"
                       value={newMember.mobile}
                       onChange={(e) => setNewMember({ ...newMember, mobile: e.target.value })}
-                      className="px-3 md:px-4 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                      className="h-9 px-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                     />
                   </div>
                   <button
                     onClick={addMember}
-                    className="mt-4 w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                    className="mt-3 w-full h-9 bg-gradient-to-r from-teal-600 to-cyan-500 text-white rounded-lg text-sm font-semibold hover:shadow-lg transition"
                   >
                     ✓ সদস্য যোগ করুন
                   </button>
@@ -915,18 +915,18 @@ function App() {
               )}
 
               {/* Members Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
                 {members.map((member) => (
                   <div
                     key={member.id}
-                    className={`rounded-xl border p-4 md:p-5 shadow-sm hover:shadow-md transition ${
+                    className={`rounded-xl border p-3 md:p-5 shadow-sm hover:shadow-md transition ${
                       member.status === 'paid'
                         ? 'bg-green-50 border-green-100'
                         : 'bg-orange-50 border-orange-100'
                     }`}
                   >
                     {/* Header */}
-                    <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-start justify-between mb-2 md:mb-4">
                       <div className="flex-1">
                         {editingId === member.id ? (
                           <input
@@ -936,7 +936,7 @@ function App() {
                             className="w-full text-lg md:text-xl font-bold px-2 py-1 rounded border-2 border-teal-500 focus:outline-none mb-2"
                           />
                         ) : (
-                          <h3 className="text-lg md:text-xl font-bold text-gray-900">{member.name}</h3>
+                          <h3 className="text-base md:text-xl font-bold text-gray-900">{member.name}</h3>
                         )}
                         {editingId === member.id ? (
                           <input
@@ -1377,43 +1377,43 @@ function App() {
           )}
 
           {activeTab === 'reports' && (
-            <div className="p-4 md:p-8 max-w-6xl mx-auto">
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">📋 রিপোর্ট</h2>
+            <div className="p-3 md:p-8 max-w-6xl mx-auto">
+              <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-3 md:mb-6">📋 রিপোর্ট</h2>
 
               {/* Financial Summary - KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-5 md:p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সংগ্রহ</p>
-                  <p className="text-xl md:text-2xl font-bold text-green-600">৳{money(transactions.reduce((sum, t) => sum + t.amount, 0))}</p>
-                  <p className="text-xs text-gray-500 mt-2">{transactions.length} লেনদেন</p>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-8">
+                <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border border-green-200 p-3 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">মোট সংগ্রহ</p>
+                  <p className="text-base md:text-2xl font-bold text-green-600 break-words">৳{money(transactions.reduce((sum, t) => sum + t.amount, 0))}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">{transactions.length} লেনদেন</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 p-5 md:p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">সক্রিয় লোন</p>
-                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{money(loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.principal, 0))}</p>
-                  <p className="text-xs text-gray-500 mt-2">{loans.filter(l => l.status === 'active').length} টি লোন</p>
+                <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border border-blue-200 p-3 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">সক্রিয় লোন</p>
+                  <p className="text-base md:text-2xl font-bold text-blue-600">৳{money(loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.principal, 0))}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">{loans.filter(l => l.status === 'active').length} টি লোন</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-5 md:p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সুদ আয়</p>
-                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => sum + (l.totalAmount - l.principal), 0))}</p>
-                  <p className="text-xs text-gray-500 mt-2">সব লোন থেকে</p>
+                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border border-purple-200 p-3 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">মোট সুদ আয়</p>
+                  <p className="text-base md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => sum + (l.totalAmount - l.principal), 0))}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">সব লোন থেকে</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl border-2 border-orange-200 p-5 md:p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">সদস্য সংখ্যা</p>
-                  <p className="text-xl md:text-2xl font-bold text-orange-600">{members.length}</p>
-                  <p className="text-xs text-gray-500 mt-2">মোট সক্রিয় সদস্য</p>
+                <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl border border-orange-200 p-3 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">সদস্য সংখ্যা</p>
+                  <p className="text-base md:text-2xl font-bold text-orange-600">{members.length}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">মোট সক্রিয় সদস্য</p>
                 </div>
               </div>
 
               {/* Period Filter */}
-              <div className="mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center">
-                <label className="font-semibold text-gray-900">সময় নির্বাচন করুন:</label>
+              <div className="mb-4 md:mb-6 flex flex-wrap gap-2 md:gap-4 items-center">
+                <label className="w-full sm:w-auto text-sm font-semibold text-gray-900">সময় নির্বাচন:</label>
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                 >
                   <option value="সব">সব সাল</option>
                   {reportYears.map(y => (
@@ -1423,7 +1423,7 @@ function App() {
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                 >
                   <option value="সব">সব মাস</option>
                   {MONTH_NAMES.map((name, i) => (
@@ -1433,7 +1433,7 @@ function App() {
                 <select
                   value={selectedTime}
                   onChange={(e) => setSelectedTime(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                 >
                   <option value="সব">সব সময়</option>
                   <option value="early">রাত ৮টার মধ্যে জমা</option>
@@ -1449,7 +1449,7 @@ function App() {
                   const expectedAmount = monthlyContribution * (selectedYear !== 'সব' && selectedMonth !== 'সব' ? 1 : memberTransactions.length);
 
                   return (
-                    <div key={member.id} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg transition">
+                    <div key={member.id} className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 hover:shadow-lg transition">
                       <div className="flex justify-between items-start mb-4">
                         <div>
                           <h3 className="text-lg font-bold text-gray-900">{member.name}</h3>
@@ -1787,40 +1787,40 @@ function App() {
           )}
 
           {activeTab === 'expenses' && (
-            <div className="p-4 md:p-8 max-w-6xl mx-auto">
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">📉 খরচ ব্যবস্থাপনা</h2>
+            <div className="p-3 md:p-8 max-w-6xl mx-auto">
+              <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-3 md:mb-6">📉 খরচ ব্যবস্থাপনা</h2>
 
               {/* Add Expense Button */}
               <button
                 onClick={() => setShowExpenseForm(!showExpenseForm)}
-                className="mb-6 bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition"
+                className="mb-4 md:mb-6 bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 h-9 rounded-lg font-medium text-sm hover:shadow-lg transition"
               >
                 ➕ নতুন খরচ যোগ করুন
               </button>
 
               {/* Add Expense Form */}
               {showExpenseForm && (
-                <div className="bg-white rounded-xl border-2 border-teal-200 p-6 mb-8">
-                  <h3 className="text-lg font-bold text-gray-900 mb-4">নতুন খরচ রেকর্ড</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div className="bg-white rounded-xl border border-teal-200 p-3 md:p-6 mb-4 md:mb-8">
+                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-4">নতুন খরচ রেকর্ড</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-4 mb-3 md:mb-4">
                     <input
                       type="text"
                       placeholder="খরচের বর্ণনা"
                       value={expenseForm.description}
                       onChange={(e) => setExpenseForm({...expenseForm, description: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                     />
                     <input
                       type="number" step="0.01"
                       placeholder="পরিমাণ (টাকা)"
                       value={expenseForm.amount}
                       onChange={(e) => setExpenseForm({...expenseForm, amount: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                     />
                     <select
                       value={expenseForm.category}
                       onChange={(e) => setExpenseForm({...expenseForm, category: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                     >
                       <option>ভাড়া</option>
                       <option>ইউটিলিটি</option>
@@ -1832,19 +1832,19 @@ function App() {
                       type="date"
                       value={expenseForm.date}
                       onChange={(e) => setExpenseForm({...expenseForm, date: e.target.value})}
-                      className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                     />
                   </div>
-                  <div className="flex gap-3">
+                  <div className="flex gap-2">
                     <button
                       onClick={addExpense}
-                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 h-9 rounded-lg text-sm font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
                     <button
                       onClick={() => setShowExpenseForm(false)}
-                      className="bg-gray-300 hover:bg-gray-400 text-gray-900 px-4 py-2 rounded-lg text-sm font-semibold transition"
+                      className="bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 px-4 h-9 rounded-lg text-sm font-medium transition"
                     >
                       ✕ বাতিল করুন
                     </button>
@@ -1853,23 +1853,23 @@ function App() {
               )}
 
               {/* Expense Summary - KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-xl border-2 border-teal-200 p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট খরচ</p>
-                  <p className="text-xl md:text-2xl font-bold text-teal-600">৳{money(expenses.reduce((s,e)=>s+e.amount,0))}</p>
-                  <p className="text-xs text-gray-500 mt-2">{expenses.length} টি রেকর্ড</p>
+              <div className="grid grid-cols-3 gap-2 md:gap-6 mb-4 md:mb-8">
+                <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-xl border border-teal-200 p-2.5 md:p-6">
+                  <p className="text-[11px] md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">মোট খরচ</p>
+                  <p className="text-sm md:text-2xl font-bold text-teal-600">৳{money(expenses.reduce((s,e)=>s+e.amount,0))}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">{expenses.length} টি রেকর্ড</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border-2 border-blue-200 p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">এই মাসের খরচ</p>
-                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{money(expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0))}</p>
-                  <p className="text-xs text-gray-500 mt-2">চলমান মাস</p>
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-200 p-2.5 md:p-6">
+                  <p className="text-[11px] md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">এই মাসের খরচ</p>
+                  <p className="text-sm md:text-2xl font-bold text-blue-600">৳{money(expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0))}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">চলমান মাস</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-6">
-                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">গড় খরচ</p>
-                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{expenses.length > 0 ? money(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length) : 0}</p>
-                  <p className="text-xs text-gray-500 mt-2">প্রতি রেকর্ড</p>
+                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border border-purple-200 p-2.5 md:p-6">
+                  <p className="text-[11px] md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">গড় খরচ</p>
+                  <p className="text-sm md:text-2xl font-bold text-purple-600">৳{expenses.length > 0 ? money(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length) : 0}</p>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">প্রতি রেকর্ড</p>
                 </div>
               </div>
 
@@ -1879,31 +1879,31 @@ function App() {
                   <h3 className="text-lg font-bold text-gray-900">📋 খরচের রেকর্ড</h3>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-xs md:text-sm">
                     <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
-                        <th className="px-6 py-3 text-center font-semibold text-gray-900 w-16">ক্রমিক</th>
-                        <th className="px-6 py-3 text-left font-semibold text-gray-900">বর্ণনা</th>
-                        <th className="px-6 py-3 text-left font-semibold text-gray-900">বিভাগ</th>
-                        <th className="px-6 py-3 text-left font-semibold text-gray-900">তারিখ</th>
-                        <th className="px-6 py-3 text-right font-semibold text-gray-900">পরিমাণ</th>
-                        <th className="px-6 py-3 text-center font-semibold text-gray-900">অ্যাকশন</th>
+                        <th className="px-2 md:px-6 py-2 md:py-3 text-center font-semibold text-gray-900 w-10 md:w-16">ক্রম</th>
+                        <th className="px-2 md:px-6 py-2 md:py-3 text-left font-semibold text-gray-900">বর্ণনা</th>
+                        <th className="hidden md:table-cell px-2 md:px-6 py-2 md:py-3 text-left font-semibold text-gray-900">বিভাগ</th>
+                        <th className="px-2 md:px-6 py-2 md:py-3 text-left font-semibold text-gray-900">তারিখ</th>
+                        <th className="px-2 md:px-6 py-2 md:py-3 text-right font-semibold text-gray-900">পরিমাণ</th>
+                        <th className="px-2 md:px-6 py-2 md:py-3 text-center font-semibold text-gray-900"><span className="hidden md:inline">অ্যাকশন</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       {expenses.map((expense, idx) => (
                         <tr key={expense.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
-                          <td className="px-6 py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
-                          <td className="px-6 py-3 font-medium text-gray-900">{expense.description}</td>
-                          <td className="px-6 py-3 text-gray-600"><span className="bg-gray-200 px-3 py-1 rounded-full text-xs font-semibold">{expense.category}</span></td>
-                          <td className="px-6 py-3 text-gray-600 text-xs">{new Date(expense.date).toLocaleDateString('bn-BD')}</td>
-                          <td className="px-6 py-3 text-right font-bold text-gray-900">৳{money(expense.amount)}</td>
-                          <td className="px-6 py-3 text-center">
+                          <td className="px-2 md:px-6 py-2 md:py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
+                          <td className="px-2 md:px-6 py-2 md:py-3 font-medium text-gray-900">{expense.description}<span className="md:hidden block text-[10px] font-normal text-gray-500">{expense.category}</span></td>
+                          <td className="hidden md:table-cell px-2 md:px-6 py-2 md:py-3 text-gray-600"><span className="bg-gray-200 px-3 py-1 rounded-full text-xs font-semibold">{expense.category}</span></td>
+                          <td className="px-2 md:px-6 py-2 md:py-3 text-gray-600 text-[11px] md:text-xs whitespace-nowrap">{new Date(expense.date).toLocaleDateString('bn-BD')}</td>
+                          <td className="px-2 md:px-6 py-2 md:py-3 text-right font-bold text-gray-900">৳{money(expense.amount)}</td>
+                          <td className="px-2 md:px-6 py-2 md:py-3 text-center">
                             <button
                               onClick={() => deleteExpense(expense.id)}
-                              className="text-teal-600 hover:text-teal-800 font-semibold transition"
+                              aria-label="মুছুন" className="text-teal-600 hover:text-teal-800 font-semibold transition px-2"
                             >
-                              ✕ মুছুন
+                              ✕<span className="hidden md:inline"> মুছুন</span>
                             </button>
                           </td>
                         </tr>
