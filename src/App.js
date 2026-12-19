@@ -715,7 +715,7 @@ function App() {
                       <div className="flex justify-between items-start mb-3">
                         <div>
                           <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
-                          <p className="text-xs text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% ({loan.term}মা)</p>
+                          <p className="text-xs text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% ({loan.term} মাস)</p>
                         </div>
                         <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${
                           loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
