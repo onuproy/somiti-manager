@@ -210,8 +210,8 @@ function App() {
                       {kpi.icon}
                     </div>
                     <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
-                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">৳{(kpi.value / 1000).toFixed(0)}K</p>
-                    <p className="text-xs text-gray-500 mt-2 md:mt-3">ছিল ৳{(kpi.prev / 1000).toFixed(0)}K</p>
+                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">৳{kpi.value.toLocaleString()}</p>
+                    <p className="text-xs text-gray-500 mt-2 md:mt-3">ছিল ৳{kpi.prev.toLocaleString()}</p>
                     <div className="mt-4 inline-block px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
                       ↑ {(((kpi.value - kpi.prev) / kpi.prev) * 100).toFixed(0)}%
                     </div>
@@ -444,7 +444,7 @@ function App() {
                     <div className="flex items-start justify-between">
                       <div>
                         <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
-                        <p className="text-sm text-gray-600 mt-1">৳{loan.amount.toLocaleString()} @ {loan.interest}% সুদ</p>
+                        <p className="text-sm text-gray-600 mt-1">৳{loan.amount.toLocaleString()} @ {loan.interest}% সুদ ({loan.paid.toLocaleString()} / {loan.amount.toLocaleString()} প্রদান)</p>
                       </div>
                       <span className={`px-4 py-2 rounded-full text-xs font-semibold ${
                         loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
