@@ -666,7 +666,7 @@ function App() {
                   <div
                     key={loan.id}
                     className={`bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg transition cursor-pointer ${
-                      expandedLoanId === loan.id ? '' : 'h-48'
+                      expandedLoanId === loan.id ? '' : 'h-64'
                     }`}
                   >
                     {/* Card Header - Click to expand */}
