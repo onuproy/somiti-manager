@@ -723,7 +723,11 @@ function App() {
                             return (
                               <div
                                 key={idx}
-                                className="flex items-center justify-between p-3 rounded-lg border border-gray-200 hover:bg-gray-50 transition"
+                                className={`flex items-center justify-between p-3 rounded-lg border ${
+                                  isPaid
+                                    ? 'border-green-200 bg-green-50 hover:bg-green-100'
+                                    : 'border-red-200 bg-red-50 hover:bg-red-100'
+                                } transition`}
                               >
                                 {/* Left: Installment Details */}
                                 <div className="flex-1">
