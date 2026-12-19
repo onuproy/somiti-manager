@@ -112,6 +112,9 @@ function App() {
     term: 6
   });
 
+  // Expanded loan state
+  const [expandedLoanId, setExpandedLoanId] = useState(null);
+
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
     { id: 'members', label: 'সদস্য', icon: '👥' },
@@ -657,49 +660,95 @@ function App() {
                 </div>
               )}
 
-              {/* Loans List */}
-              <div className="grid grid-cols-1 gap-6">
+              {/* Loans Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {loans.map((loan) => (
-                  <div key={loan.id} className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 hover:shadow-lg transition">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
-                        <p className="text-sm text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% সুদ ({loan.term} মাস)</p>
+                  <div
+                    key={loan.id}
+                    className="bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:shadow-lg transition cursor-pointer"
+                  >
+                    {/* Card Header - Click to expand */}
+                    <div
+                      onClick={() => setExpandedLoanId(expandedLoanId === loan.id ? null : loan.id)}
+                      className="p-4 hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition"
+                    >
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
+                          <p className="text-xs text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% ({loan.term}মা)</p>
+                        </div>
+                        <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${
+                          loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {loan.paidInstallments}/{loan.totalInstallments}
+                        </span>
                       </div>
-                      <span className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap ${
-                        loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
-                      }`}>
-                        {loan.status === 'completed' ? '✓ সম্পূর্ণ' : '⏳ চলমান'}
-                      </span>
-                    </div>
 
-                    <div className="bg-gray-100 rounded-lg h-2 overflow-hidden mb-4">
-                      <div
-                        className="bg-gradient-to-r from-teal-600 to-cyan-500 h-full transition-all duration-300"
-                        style={{ width: `${(loan.paidInstallments / loan.totalInstallments) * 100}%` }}
-                      ></div>
-                    </div>
+                      <div className="bg-gray-200 rounded-lg h-2 overflow-hidden mb-3">
+                        <div
+                          className="bg-gradient-to-r from-teal-600 to-cyan-500 h-full transition-all"
+                          style={{ width: `${(loan.paidInstallments / loan.totalInstallments) * 100}%` }}
+                        ></div>
+                      </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center text-sm mb-4">
-                      <div>
-                        <p className="text-gray-600">মাসিক কিস্তি</p>
-                        <p className="font-bold text-gray-900">৳{loan.monthlyKisti.toLocaleString()}</p>
-                      </div>
-                      <div>
-                        <p className="text-gray-600">মোট টাকা</p>
-                        <p className="font-bold text-gray-900">৳{loan.totalAmount.toLocaleString()}</p>
-                      </div>
-                      <div>
-                        <p className="text-gray-600">প্রদান করা</p>
-                        <p className="font-bold text-green-600">{loan.paidInstallments}/{loan.totalInstallments}</p>
-                      </div>
-                      <div>
-                        <p className="text-gray-600">বাকি</p>
-                        <p className="font-bold text-orange-600">{loan.totalInstallments - loan.paidInstallments}</p>
+                      <div className="text-center">
+                        <p className="text-sm font-bold text-gray-900">মাসিক: ৳{loan.monthlyKisti.toLocaleString()}</p>
+                        <p className="text-xs text-gray-600 mt-1">{expandedLoanId === loan.id ? '▲ বিস্তারিত দেখুন' : '▼ বিস্তারিত দেখুন'}</p>
                       </div>
                     </div>
 
-                    <p className="text-xs text-gray-600">সুদ সহ মোট: ৳{loan.totalAmount.toLocaleString()} | শুরু: {loan.createdDate}</p>
+                    {/* Expanded Details */}
+                    {expandedLoanId === loan.id && (
+                      <div className="border-t-2 border-gray-200 p-4 bg-gradient-to-b from-gray-50 to-white">
+                        {/* Summary */}
+                        <div className="grid grid-cols-2 gap-3 mb-4 pb-4 border-b border-gray-200">
+                          <div className="text-center">
+                            <p className="text-xs text-gray-600">মোট টাকা</p>
+                            <p className="font-bold text-gray-900">৳{loan.totalAmount.toLocaleString()}</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-xs text-gray-600">বাকি</p>
+                            <p className="font-bold text-orange-600">৳{((loan.totalInstallments - loan.paidInstallments) * loan.monthlyKisti).toLocaleString()}</p>
+                          </div>
+                        </div>
+
+                        {/* Installments List */}
+                        <p className="text-xs font-bold text-gray-900 mb-3">কিস্তি সংক্ষিপ্ত (ক্লিক করে চিহ্নিত করুন):</p>
+                        <div className="space-y-2">
+                          {Array.from({ length: loan.totalInstallments }).map((_, idx) => {
+                            const dueDate = new Date(loan.createdDate);
+                            dueDate.setMonth(dueDate.getMonth() + idx + 1);
+                            const isPaid = idx < loan.paidInstallments;
+
+                            return (
+                              <div
+                                key={idx}
+                                onClick={() => {
+                                  if (isPaid) {
+                                    setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments - 1 } : l));
+                                  } else {
+                                    setLoans(loans.map(l => l.id === loan.id ? { ...l, paidInstallments: loan.paidInstallments + 1 } : l));
+                                  }
+                                }}
+                                className={`p-2 rounded-lg cursor-pointer transition text-xs font-semibold text-center ${
+                                  isPaid
+                                    ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                    : 'bg-red-100 text-red-700 hover:bg-red-200'
+                                }`}
+                              >
+                                #{idx + 1} {dueDate.toLocaleDateString('bn-BD')} - ৳{loan.monthlyKisti.toLocaleString()}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Full Details */}
+                        <div className="mt-4 pt-4 border-t border-gray-200 text-xs text-gray-600">
+                          <p>শুরু তারিখ: {new Date(loan.createdDate).toLocaleDateString('bn-BD')}</p>
+                          <p>মোট সুদ: ৳{(loan.totalAmount - loan.principal).toLocaleString()}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
