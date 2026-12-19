@@ -9,6 +9,8 @@ function App() {
 
   // Settings
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
+  const [tempContribution, setTempContribution] = useState(1000);
+  const [savedMessage, setSavedMessage] = useState(false);
 
   // Members State
   const [members, setMembers] = useState([
@@ -472,15 +474,28 @@ function App() {
                     মাসিক অবদান রাশি
                   </label>
                   <p className="text-sm text-gray-600 mb-4">সব সদস্যের জন্য প্রতি মাসে দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3">
                     <input
                       type="number"
-                      value={monthlyContribution}
-                      onChange={(e) => setMonthlyContribution(parseInt(e.target.value) || 1000)}
+                      value={tempContribution}
+                      onChange={(e) => setTempContribution(parseInt(e.target.value) || 1000)}
                       className="px-6 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-lg font-semibold w-32"
                     />
                     <span className="text-gray-700 font-medium">টাকা</span>
+                    <button
+                      onClick={() => {
+                        setMonthlyContribution(tempContribution);
+                        setSavedMessage(true);
+                        setTimeout(() => setSavedMessage(false), 2000);
+                      }}
+                      className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                    >
+                      ✓ সংরক্ষণ করুন
+                    </button>
                   </div>
+                  {savedMessage && (
+                    <p className="text-sm text-green-600 mt-3 font-semibold">✓ সেভ হয়েছে!</p>
+                  )}
                   <p className="text-sm text-blue-600 mt-4">ন্যূনতম পেমেন্ট: ৳{monthlyContribution.toLocaleString()} × {members.length} সদস্য = ৳{(monthlyContribution * members.length).toLocaleString()}</p>
                 </div>
               </div>
