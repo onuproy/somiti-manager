@@ -488,10 +488,10 @@ function App() {
                 {members.map((member) => (
                   <div
                     key={member.id}
-                    className={`rounded-xl border-2 p-4 md:p-6 shadow-sm hover:shadow-lg transition ${
+                    className={`rounded-xl border p-4 md:p-5 shadow-sm hover:shadow-md transition ${
                       member.status === 'paid'
-                        ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-300'
-                        : 'bg-gradient-to-br from-orange-50 to-yellow-50 border-orange-300'
+                        ? 'bg-white border-green-100'
+                        : 'bg-white border-orange-100'
                     }`}
                   >
                     {/* Header */}
@@ -518,37 +518,36 @@ function App() {
                           <p className="text-sm text-gray-600">☎️ {member.mobile}</p>
                         )}
                       </div>
-                      <span className={`text-2xl md:text-3xl font-bold px-3 py-1 rounded-lg ${
+                      <span className={`text-sm font-bold px-2 py-1 rounded ${
                         member.status === 'paid'
-                          ? 'bg-green-200 text-green-700'
-                          : 'bg-orange-200 text-orange-700'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-orange-100 text-orange-700'
                       }`}>
                         {member.status === 'paid' ? '✓' : '⏳'}
                       </span>
                     </div>
 
-                    {/* Amount */}
-                    <div className="bg-white bg-opacity-70 rounded-lg p-3 md:p-4 mb-4">
-                      <p className="text-xs text-gray-600 mb-1">মাসিক অবদান</p>
-                      <p className="text-xl md:text-2xl font-bold text-teal-600">৳{monthlyContribution.toLocaleString()}</p>
-                      <p className="text-xs text-gray-500 mt-1">{member.status === 'paid' ? '✓ পেমেন্ট পেয়েছি' : '⏳ বাকি আছে'}</p>
+                    {/* Amount - Simplified */}
+                    <div className="mb-3 pb-3 border-b border-gray-100">
+                      <p className="text-xs text-gray-500 mb-1">মাসিক অবদান</p>
+                      <p className="text-lg md:text-xl font-bold text-teal-600">৳{monthlyContribution.toLocaleString()}</p>
                     </div>
 
-                    {/* Status Toggle */}
-                    <div className="mb-4">
+                    {/* Status Toggle - Simpler */}
+                    <div className="mb-3">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <button
                           onClick={() => toggleStatus(member.id)}
-                          className={`relative inline-flex h-6 w-12 items-center rounded-full transition ${
-                            member.status === 'paid' ? 'bg-green-500' : 'bg-orange-500'
+                          className={`relative inline-flex h-5 w-10 items-center rounded-full transition ${
+                            member.status === 'paid' ? 'bg-green-300' : 'bg-orange-300'
                           }`}
                         >
-                          <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                            member.status === 'paid' ? 'translate-x-6' : 'translate-x-0.5'
+                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                            member.status === 'paid' ? 'translate-x-5' : 'translate-x-0.5'
                           }`}/>
                         </button>
-                        <span className="text-sm font-semibold text-gray-700">
-                          {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'পেমেন্ট পেন্ডিং'}
+                        <span className="text-xs font-medium text-gray-700">
+                          {member.status === 'paid' ? 'পেমেন্ট হয়েছে' : 'পেন্ডিং'}
                         </span>
                       </label>
                     </div>
