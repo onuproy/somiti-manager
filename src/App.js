@@ -863,6 +863,33 @@ function App() {
             <div className="p-4 md:p-8 max-w-6xl mx-auto">
               <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">📋 রিপোর্ট</h2>
 
+              {/* Financial Summary - KPI Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-5 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সংগ্রহ</p>
+                  <p className="text-xl md:text-2xl font-bold text-green-600">৳{transactions.reduce((sum, t) => sum + t.amount, 0).toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-2">{transactions.length} লেনদেন</p>
+                </div>
+
+                <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 p-5 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">সক্রিয় লোন</p>
+                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.principal, 0).toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-2">{loans.filter(l => l.status === 'active').length} টি লোন</p>
+                </div>
+
+                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-5 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সুদ আয়</p>
+                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{loans.reduce((sum, l) => { const int = l.principal * (l.interest / 100) * (l.term / 12); return sum + int; }, 0).toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-2">সব লোন থেকে</p>
+                </div>
+
+                <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl border-2 border-orange-200 p-5 md:p-6">
+                  <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">সদস্য সংখ্যা</p>
+                  <p className="text-xl md:text-2xl font-bold text-orange-600">{members.length}</p>
+                  <p className="text-xs text-gray-500 mt-2">মোট সক্রিয় সদস্য</p>
+                </div>
+              </div>
+
               {/* Month Filter */}
               <div className="mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center">
                 <label className="font-semibold text-gray-900">মাস নির্বাচন করুন:</label>
@@ -1059,6 +1086,106 @@ function App() {
                     <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
                   )}
                   <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanTerms}</p>
+                </div>
+
+                {/* Export Section */}
+                <div className="mb-6 md:mb-8 pt-6 md:pt-8 border-t-2 border-gray-200">
+                  <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">📥 রপ্তানি</h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                    {/* Members Export */}
+                    <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="text-2xl">👥</div>
+                        <div>
+                          <h4 className="font-bold text-gray-900">সদস্য তালিকা</h4>
+                          <p className="text-xs text-gray-600">Excel ফরম্যাট</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const csv = 'নাম,মোবাইল,যোগদান,অবস্থা\n' + members.map(m => `${m.name},${m.mobile},${m.joinDate || 'N/A'},${m.status}`).join('\n');
+                          const link = document.createElement('a');
+                          link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+                          link.download = 'members_' + new Date().toLocaleDateString('bn-BD') + '.csv';
+                          link.click();
+                        }}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                      >
+                        📥 Excel রপ্তানি করুন
+                      </button>
+                    </div>
+
+                    {/* Reports Export */}
+                    <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="text-2xl">📊</div>
+                        <div>
+                          <h4 className="font-bold text-gray-900">আর্থিক রিপোর্ট</h4>
+                          <p className="text-xs text-gray-600">সংগ্রহ এবং লোন</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const report = `সমিতি ম্যানেজার - আর্থিক রিপোর্ট\nতারিখ: ${new Date().toLocaleDateString('bn-BD')}\n\n` +
+                            `মোট সংগ্রহ: ৳${transactions.reduce((s,t)=>s+t.amount,0).toLocaleString()}\n` +
+                            `সক্রিয় লোন: ৳${loans.filter(l=>l.status==='active').reduce((s,l)=>s+l.principal,0).toLocaleString()}\n` +
+                            `মোট সুদ: ৳${loans.reduce((s,l)=>{const i=l.principal*(l.interest/100)*(l.term/12);return s+i;},0).toLocaleString()}\n\n` +
+                            `সদস্য বিবরণ:\n${members.map(m=>`${m.name}: ৳${transactions.filter(t=>t.memberId===m.id).reduce((s,t)=>s+t.amount,0).toLocaleString()}`).join('\n')}`;
+                          const link = document.createElement('a');
+                          link.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(report);
+                          link.download = 'report_' + new Date().toLocaleDateString('bn-BD') + '.txt';
+                          link.click();
+                        }}
+                        className="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                      >
+                        📥 রিপোর্ট রপ্তানি করুন
+                      </button>
+                    </div>
+
+                    {/* Loans Export */}
+                    <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="text-2xl">💰</div>
+                        <div>
+                          <h4 className="font-bold text-gray-900">লোন রেকর্ড</h4>
+                          <p className="text-xs text-gray-600">সব লোনের বিবরণ</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const csv = 'সদস্য,মূল,সুদ %,মেয়াদ,মাসিক কিস্তি,অবস্থা\n' + loans.map(l => {
+                            const kisti = (l.principal + (l.principal * (l.interest/100) * (l.term/12))) / l.term;
+                            return `${l.member},${l.principal},${l.interest}%,${l.term} মাস,${kisti.toFixed(0)},${l.status}`;
+                          }).join('\n');
+                          const link = document.createElement('a');
+                          link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+                          link.download = 'loans_' + new Date().toLocaleDateString('bn-BD') + '.csv';
+                          link.click();
+                        }}
+                        className="w-full bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                      >
+                        📥 লোন রপ্তানি করুন
+                      </button>
+                    </div>
+
+                    {/* Print */}
+                    <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl border-2 border-orange-200 p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="text-2xl">🖨️</div>
+                        <div>
+                          <h4 className="font-bold text-gray-900">প্রিন্ট করুন</h4>
+                          <p className="text-xs text-gray-600">সম্পূর্ণ ড্যাশবোর্ড</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => window.print()}
+                        className="w-full bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-semibold transition"
+                      >
+                        🖨️ পৃষ্ঠা প্রিন্ট করুন
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
