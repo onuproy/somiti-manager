@@ -193,14 +193,14 @@ function App() {
         {/* Content */}
         <main className="flex-1 overflow-auto">
           {activeTab === 'dashboard' && (
-            <div className="p-8 space-y-8 max-w-7xl mx-auto">
-              <div className="mb-8">
-                <h2 className="text-3xl font-bold text-gray-900 mb-2">স্বাগতম 👋</h2>
-                <p className="text-gray-600">আপনার সমিতির আর্থিক অবস্থা এক নজরে দেখুন</p>
+            <div className="p-4 md:p-8 space-y-4 md:space-y-8 max-w-full md:max-w-7xl mx-auto">
+              <div className="mb-6 md:mb-8">
+                <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-1 md:mb-2">স্বাগতম 👋</h2>
+                <p className="text-sm md:text-base text-gray-600">আপনার সমিতির আর্থিক অবস্থা এক নজরে দেখুন</p>
               </div>
 
               {/* KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
                 {kpis.map((kpi, idx) => (
                   <div
                     key={idx}
@@ -209,9 +209,9 @@ function App() {
                     <div className={`bg-gradient-to-br ${kpi.gradient} w-12 h-12 rounded-lg flex items-center justify-center text-white text-xl mb-4 group-hover:scale-110 transition`}>
                       {kpi.icon}
                     </div>
-                    <p className="text-gray-600 text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
-                    <p className="text-3xl font-bold text-gray-900 mt-2">৳{(kpi.value / 1000).toFixed(0)}K</p>
-                    <p className="text-xs text-gray-500 mt-3">ছিল ৳{(kpi.prev / 1000).toFixed(0)}K</p>
+                    <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
+                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">৳{(kpi.value / 1000).toFixed(0)}K</p>
+                    <p className="text-xs text-gray-500 mt-2 md:mt-3">ছিল ৳{(kpi.prev / 1000).toFixed(0)}K</p>
                     <div className="mt-4 inline-block px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
                       ↑ {(((kpi.value - kpi.prev) / kpi.prev) * 100).toFixed(0)}%
                     </div>
@@ -220,26 +220,26 @@ function App() {
               </div>
 
               {/* Quick Stats */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-6">
-                  <p className="text-blue-900 font-semibold text-sm uppercase">সক্রিয় সদস্য</p>
-                  <p className="text-4xl font-black text-blue-600 mt-2">{members.length}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-6">
+                <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-3 md:p-6">
+                  <p className="text-blue-900 font-semibold text-xs md:text-sm uppercase">সক্রিয় সদস্য</p>
+                  <p className="text-2xl md:text-4xl font-black text-blue-600 mt-1 md:mt-2">{members.length}</p>
                 </div>
-                <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-6">
-                  <p className="text-purple-900 font-semibold text-sm uppercase">পেমেন্ট পাওয়া</p>
-                  <p className="text-4xl font-black text-purple-600 mt-2">{paidCount}/{members.length}</p>
+                <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-3 md:p-6">
+                  <p className="text-purple-900 font-semibold text-xs md:text-sm uppercase">পেমেন্ট পাওয়া</p>
+                  <p className="text-2xl md:text-4xl font-black text-purple-600 mt-1 md:mt-2">{paidCount}/{members.length}</p>
                 </div>
-                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-6">
-                  <p className="text-green-900 font-semibold text-sm uppercase">এই মাসের সংগ্রহ</p>
-                  <p className="text-4xl font-black text-green-600 mt-2">৳{totalCollection.toLocaleString()}</p>
+                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-3 md:p-6">
+                  <p className="text-green-900 font-semibold text-xs md:text-sm uppercase">এই মাসের সংগ্রহ</p>
+                  <p className="text-lg md:text-4xl font-black text-green-600 mt-1 md:mt-2">৳{totalCollection.toLocaleString()}</p>
                 </div>
               </div>
 
               {/* Charts */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-lg transition">
-                  <h3 className="text-lg font-bold text-gray-900 mb-6">📈 মাসিক সংগ্রহ ট্রেন্ড</h3>
-                  <ResponsiveContainer width="100%" height={300}>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-6">
+                <div className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 shadow-sm hover:shadow-lg transition">
+                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-6">📈 মাসিক সংগ্রহ ট্রেন্ড</h3>
+                  <ResponsiveContainer width="100%" height={200}>
                     <LineChart data={chartData}>
                       <defs>
                         <linearGradient id="colorCollection" x1="0" y1="0" x2="0" y2="1">
@@ -256,9 +256,9 @@ function App() {
                   </ResponsiveContainer>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-lg transition">
-                  <h3 className="text-lg font-bold text-gray-900 mb-6">💰 সংগ্রহ ও খরচ তুলনা</h3>
-                  <ResponsiveContainer width="100%" height={300}>
+                <div className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 shadow-sm hover:shadow-lg transition">
+                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-6">💰 সংগ্রহ ও খরচ তুলনা</h3>
+                  <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={chartData}>
                       <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
                       <XAxis dataKey="month" stroke="#999" />
@@ -274,15 +274,15 @@ function App() {
           )}
 
           {activeTab === 'members' && (
-            <div className="p-8 max-w-6xl mx-auto">
-              <div className="flex items-center justify-between mb-8">
+            <div className="p-4 md:p-8 max-w-full md:max-w-6xl mx-auto">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 md:mb-8">
                 <div>
-                  <h2 className="text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
-                  <p className="text-gray-600 mt-2">মোট সদস্য: {members.length} | পেমেন্ট পাওয়া: {paidCount}</p>
+                  <h2 className="text-2xl md:text-3xl font-bold text-gray-900">👥 সদস্য ব্যবস্থাপনা</h2>
+                  <p className="text-xs md:text-sm text-gray-600 mt-1">মোট সদস্য: {members.length} | পেমেন্ট পাওয়া: {paidCount}</p>
                 </div>
                 <button
                   onClick={() => setShowAddMember(!showAddMember)}
-                  className="bg-gradient-to-r from-indigo-600 to-pink-600 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                  className="bg-gradient-to-r from-indigo-600 to-pink-600 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold text-sm md:text-base hover:shadow-lg transition whitespace-nowrap"
                 >
                   {showAddMember ? '✕ বাতিল' : '+ নতুন সদস্য'}
                 </button>
@@ -290,22 +290,22 @@ function App() {
 
               {/* Add Member Form */}
               {showAddMember && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 shadow-lg">
-                  <h3 className="text-lg font-bold text-gray-900 mb-4">নতুন সদস্য যোগ করুন</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 mb-4 md:mb-6 shadow-lg">
+                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-4">নতুন সদস্য যোগ করুন</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-4">
                     <input
                       type="text"
                       placeholder="সদস্যের নাম"
                       value={newMember.name}
                       onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
-                      className="px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="px-3 md:px-4 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                     />
                     <input
                       type="tel"
                       placeholder="মোবাইল নম্বর"
                       value={newMember.mobile}
                       onChange={(e) => setNewMember({ ...newMember, mobile: e.target.value })}
-                      className="px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="px-3 md:px-4 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                     />
                   </div>
                   <button
@@ -466,20 +466,20 @@ function App() {
           )}
 
           {activeTab === 'settings' && (
-            <div className="p-8 max-w-6xl mx-auto">
-              <h2 className="text-3xl font-bold text-gray-900 mb-6">⚙️ সেটিংস</h2>
-              <div className="bg-white rounded-xl border border-gray-200 p-8 shadow-sm">
-                <div className="mb-8">
-                  <label className="block text-lg font-semibold text-gray-900 mb-4">
+            <div className="p-4 md:p-8 max-w-full md:max-w-6xl mx-auto">
+              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4 md:mb-6">⚙️ সেটিংস</h2>
+              <div className="bg-white rounded-xl border border-gray-200 p-4 md:p-8 shadow-sm">
+                <div className="mb-6 md:mb-8">
+                  <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
                     মাসিক অবদান রাশি
                   </label>
-                  <p className="text-sm text-gray-600 mb-4">সব সদস্যের জন্য প্রতি মাসে দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
-                  <div className="flex items-center gap-3">
+                  <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">সব সদস্যের জন্য প্রতি মাসে দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 md:gap-3">
                     <input
                       type="number"
                       value={tempContribution}
                       onChange={(e) => setTempContribution(parseInt(e.target.value) || 1000)}
-                      className="px-6 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-lg font-semibold w-32"
+                      className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold w-28 md:w-32"
                     />
                     <span className="text-gray-700 font-medium">টাকা</span>
                     <button
