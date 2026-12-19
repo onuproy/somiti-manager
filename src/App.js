@@ -318,15 +318,15 @@ function App() {
               {/* Members Table */}
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50 border-b border-gray-200">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">ক্রমিক</th>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">নাম</th>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">মোবাইল</th>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">অবদান</th>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">স্ট্যাটাস</th>
-                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-900">অ্যাকশন</th>
+                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">ক্র</th>
+                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">নাম</th>
+                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">মোবাইল</th>
+                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">টাকা</th>
+                        <th className="px-3 py-3 text-left font-semibold text-gray-900 border-r border-gray-100">স্ট্যাটাস</th>
+                        <th className="px-3 py-3 text-left font-semibold text-gray-900">অ্যাকশন</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -337,8 +337,8 @@ function App() {
                             member.status === 'paid' ? 'bg-green-50' : 'bg-red-50'
                           }`}
                         >
-                          <td className="px-6 py-4 font-semibold text-gray-700">{index + 1}</td>
-                          <td className="px-6 py-4 font-medium text-gray-900">
+                          <td className="px-3 py-3 font-bold text-gray-700 border-r border-gray-100">{index + 1}</td>
+                          <td className="px-3 py-3 font-medium text-gray-900 border-r border-gray-100 max-w-32 truncate">
                             {editingId === member.id ? (
                               <input
                                 type="text"
@@ -350,7 +350,7 @@ function App() {
                               member.name
                             )}
                           </td>
-                          <td className="px-6 py-4 text-gray-600">
+                          <td className="px-3 py-3 text-gray-600 border-r border-gray-100 text-xs">
                             {editingId === member.id ? (
                               <input
                                 type="tel"
@@ -362,8 +362,8 @@ function App() {
                               member.mobile
                             )}
                           </td>
-                          <td className="px-6 py-4 font-semibold text-gray-900">৳{monthlyContribution.toLocaleString()}</td>
-                          <td className="px-6 py-4 flex items-center gap-3">
+                          <td className="px-3 py-3 font-semibold text-gray-900 border-r border-gray-100 text-xs">৳{monthlyContribution}</td>
+                          <td className="px-3 py-3 border-r border-gray-100">
                             <button
                               onClick={() => toggleStatus(member.id)}
                               className={`relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer ${
@@ -384,7 +384,7 @@ function App() {
                               {member.status === 'paid' ? 'পেমেন্ট পেয়েছি' : 'বাকি'}
                             </span>
                           </td>
-                          <td className="px-6 py-4 space-x-2 flex">
+                          <td className="px-3 py-3 space-x-1 flex flex-wrap gap-1">
                             {editingId === member.id ? (
                               <>
                                 <button
