@@ -37,7 +37,7 @@ function App() {
   const [editData, setEditData] = useState({ name: '', mobile: '' });
 
   // Transaction History
-  const [transactions, setTransactions] = useState([
+  const [transactions] = useState([
     { id: 1, memberId: 1, memberName: 'রহিম আহমেদ', amount: 1000, date: '2026-12-15', month: 'ডিসেম্বর', type: 'payment' },
     { id: 2, memberId: 2, memberName: 'করিম খান', amount: 1000, date: '2026-12-14', month: 'ডিসেম্বর', type: 'payment' },
     { id: 3, memberId: 1, memberName: 'রহিম আহমেদ', amount: 1000, date: '2026-11-15', month: 'নভেম্বর', type: 'payment' },
@@ -180,7 +180,7 @@ function App() {
     }
 
     const member = members.find(m => m.id === parseInt(loanForm.memberId));
-    const { totalInterest, totalAmount, monthlyKisti } = calculateLoanDetails(
+    const { totalAmount, monthlyKisti } = calculateLoanDetails(
       parseInt(loanForm.principal),
       loanForm.interest,
       loanForm.term
