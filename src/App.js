@@ -669,7 +669,7 @@ function App() {
                   >
                     {/* Card Header - Click to expand */}
                     <div
-                      onClick={() => setExpandedLoanId(isExpanded ? null : loan.id)}
+                      onClick={() => setExpandedLoanId(expandedLoanId === loan.id ? null : loan.id)}
                       className="p-4 hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition"
                     >
                       <div className="flex justify-between items-start mb-3">
