@@ -13,7 +13,11 @@ const monthYearLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(
   .toLocaleDateString('bn-BD', { month: 'long', year: 'numeric' });
 const monthLongLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
   .toLocaleDateString('bn-BD', { month: 'long' });
-const taka = (n) => '৳' + Math.round(n).toLocaleString();
+const money = (n) => {
+  const r = Math.round((Number(n) || 0) * 100) / 100;
+  return Number.isInteger(r) ? r.toLocaleString() : r.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+const taka = (n) => '৳' + money(n);
 const dhakaNow = () => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).reduce((a, p) => ({ ...a, [p.type]: p.value }), {});
@@ -28,16 +32,16 @@ const timeLabel = (t) => {
 };
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('bn-BD', { month: 'long' }));
 
-const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: r.amount, date: r.date, time: r.paid_time, status: r.status });
-const rowToExpense = (r) => ({ id: r.id, description: r.description, amount: r.amount, date: r.date, category: r.category });
+const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: Number(r.amount), date: r.date, time: r.paid_time, status: r.status });
+const rowToExpense = (r) => ({ id: r.id, description: r.description, amount: Number(r.amount), date: r.date, category: r.category });
 const rowToLoan = (r) => ({
   id: r.id,
   memberId: r.member_id,
-  principal: r.principal,
+  principal: Number(r.principal),
   interest: Number(r.interest),
   term: r.term,
-  totalAmount: r.total_amount,
-  monthlyKisti: r.monthly_kisti,
+  totalAmount: Number(r.total_amount),
+  monthlyKisti: Number(r.monthly_kisti),
   status: r.status,
   paidInstallments: r.paid_installments,
   totalInstallments: r.total_installments,
@@ -290,7 +294,7 @@ function App() {
 
   const addContribution = async (memberId) => {
     if (savingContribution) return;
-    const amount = parseInt(contributionForm.amount);
+    const amount = parseFloat(contributionForm.amount);
     if (!amount || !contributionForm.month || !contributionForm.date) {
       alert('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
       return;
@@ -316,7 +320,7 @@ function App() {
   };
 
   const addExpense = async () => {
-    const amount = parseInt(expenseForm.amount);
+    const amount = parseFloat(expenseForm.amount);
     if (!expenseForm.description || !amount) {
       alert('দয়া করে বর্ণনা ও পরিমাণ দিন');
       return;
@@ -476,7 +480,7 @@ function App() {
       return;
     }
 
-    const principal = parseInt(loanForm.principal);
+    const principal = parseFloat(loanForm.principal);
     const { totalAmount, monthlyKisti } = calculateLoanDetails(principal, loanForm.interest, loanForm.term);
 
     const { data, error } = await supabase
@@ -486,8 +490,8 @@ function App() {
         principal,
         interest: loanForm.interest,
         term: loanForm.term,
-        total_amount: Math.round(totalAmount),
-        monthly_kisti: Math.round(monthlyKisti),
+        total_amount: Math.round(totalAmount * 100) / 100,
+        monthly_kisti: Math.round(monthlyKisti * 100) / 100,
         status: 'active',
         paid_installments: 0,
         total_installments: loanForm.term,
@@ -755,7 +759,7 @@ function App() {
                       {kpi.icon}
                     </div>
                     <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wide">{kpi.label}</p>
-                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">{kpi.value < 0 ? '−' : ''}৳{Math.abs(kpi.value).toLocaleString()}</p>
+                    <p className="text-xl md:text-3xl font-bold text-gray-900 mt-1 md:mt-2">{kpi.value < 0 ? '−' : ''}৳{money(Math.abs(kpi.value))}</p>
                     <p className="text-xs text-gray-500 mt-2 md:mt-3">{kpi.sub}</p>
                   </div>
                 ))}
@@ -773,7 +777,7 @@ function App() {
                 </div>
                 <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200 p-3 md:p-6">
                   <p className="text-green-900 font-semibold text-xs md:text-sm uppercase">এই মাসের সংগ্রহ</p>
-                  <p className="text-lg md:text-4xl font-black text-green-600 mt-1 md:mt-2">৳{totalCollection.toLocaleString()}</p>
+                  <p className="text-lg md:text-4xl font-black text-green-600 mt-1 md:mt-2">৳{money(totalCollection)}</p>
                 </div>
                 <div className="bg-gradient-to-br from-orange-50 to-amber-100 rounded-xl border border-orange-200 p-3 md:p-6">
                   <p className="text-orange-900 font-semibold text-xs md:text-sm uppercase">ঋণগ্রস্ত সদস্য</p>
@@ -925,7 +929,7 @@ function App() {
                     {/* Amount - Simplified */}
                     <div className="mb-3 pb-3 border-b border-gray-100">
                       <p className="text-xs text-gray-500 mb-1">মাসিক অবদান</p>
-                      <p className="text-lg md:text-xl font-bold text-teal-600">৳{monthlyContribution.toLocaleString()}</p>
+                      <p className="text-lg md:text-xl font-bold text-teal-600">৳{money(monthlyContribution)}</p>
                     </div>
 
                     {/* Status Toggle - Simpler */}
@@ -980,7 +984,7 @@ function App() {
                             <p className="font-semibold text-gray-900 text-sm">{new Date(c.date).toLocaleDateString('bn-BD')} · {timeLabel(c.time)}</p>
                             <p className="text-xs text-gray-600">{monthYearLabel(c.month)}</p>
                           </div>
-                          <p className="font-bold text-teal-600 text-sm">৳{c.amount.toLocaleString()}</p>
+                          <p className="font-bold text-teal-600 text-sm">৳{money(c.amount)}</p>
                         </div>
                       ))}
                     </div>
@@ -998,9 +1002,9 @@ function App() {
                       />
                       <label className="block text-xs font-semibold text-gray-700 mb-1">জমার পরিমাণ (টাকা)</label>
                       <input
-                        type="number"
+                        type="number" step="0.01"
                         value={contributionForm.amount}
-                        onChange={(e) => setContributionForm({...contributionForm, amount: parseInt(e.target.value)})}
+                        onChange={(e) => setContributionForm({...contributionForm, amount: parseFloat(e.target.value)})}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                         placeholder="পরিমাণ"
                       />
@@ -1096,7 +1100,7 @@ function App() {
                     <div>
                       <label className="block font-semibold text-gray-900 mb-2">লোনের পরিমাণ:</label>
                       <input
-                        type="number"
+                        type="number" step="0.01"
                         value={loanForm.principal}
                         onChange={(e) => setLoanForm({ ...loanForm, principal: e.target.value })}
                         placeholder="টাকা"
@@ -1135,7 +1139,7 @@ function App() {
                     <div className="mt-6 p-4 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border border-teal-200">
                       {(() => {
                         const { totalInterest, totalAmount, monthlyKisti } = calculateLoanDetails(
-                          parseInt(loanForm.principal),
+                          parseFloat(loanForm.principal),
                           loanForm.interest,
                           loanForm.term
                         );
@@ -1143,15 +1147,15 @@ function App() {
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
                             <div>
                               <p className="text-xs text-gray-600">সুদ</p>
-                              <p className="text-lg font-bold text-gray-900">৳{totalInterest.toLocaleString()}</p>
+                              <p className="text-lg font-bold text-gray-900">৳{money(totalInterest)}</p>
                             </div>
                             <div>
                               <p className="text-xs text-gray-600">মোট</p>
-                              <p className="text-lg font-bold text-gray-900">৳{totalAmount.toLocaleString()}</p>
+                              <p className="text-lg font-bold text-gray-900">৳{money(totalAmount)}</p>
                             </div>
                             <div>
                               <p className="text-xs text-gray-600">মাসিক</p>
-                              <p className="text-lg font-bold text-teal-600">৳{monthlyKisti.toLocaleString()}</p>
+                              <p className="text-lg font-bold text-teal-600">৳{money(monthlyKisti)}</p>
                             </div>
                             <div>
                               <p className="text-xs text-gray-600">কিস্তি</p>
@@ -1200,7 +1204,7 @@ function App() {
                       <div className="flex justify-between items-start mb-3">
                         <div>
                           <h3 className="text-lg font-bold text-gray-900">{(idx + 1).toLocaleString('bn-BD')}. {loan.member}</h3>
-                          <p className="text-xs text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% ({loan.term} মাস)</p>
+                          <p className="text-xs text-gray-600 mt-1">৳{money(loan.principal)} @ {loan.interest}% ({loan.term} মাস)</p>
                         </div>
                         <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${
                           loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
@@ -1217,7 +1221,7 @@ function App() {
                       </div>
 
                       <div className="text-center">
-                        <p className="text-sm font-bold text-gray-900">মাসিক: ৳{loan.monthlyKisti.toLocaleString()}</p>
+                        <p className="text-sm font-bold text-gray-900">মাসিক: ৳{money(loan.monthlyKisti)}</p>
                         <p className="text-xs text-gray-600 mt-1">{expandedLoanId === loan.id ? '▲ বিস্তারিত দেখুন' : '▼ বিস্তারিত দেখুন'}</p>
                       </div>
                     </div>
@@ -1229,11 +1233,11 @@ function App() {
                         <div className="grid grid-cols-2 gap-3 mb-4 pb-4 border-b border-gray-200">
                           <div className="text-center">
                             <p className="text-xs text-gray-600">মোট টাকা</p>
-                            <p className="font-bold text-gray-900">৳{loan.totalAmount.toLocaleString()}</p>
+                            <p className="font-bold text-gray-900">৳{money(loan.totalAmount)}</p>
                           </div>
                           <div className="text-center">
                             <p className="text-xs text-gray-600">বাকি</p>
-                            <p className="font-bold text-orange-600">৳{((loan.totalInstallments - loan.paidInstallments) * loan.monthlyKisti).toLocaleString()}</p>
+                            <p className="font-bold text-orange-600">৳{money(((loan.totalInstallments - loan.paidInstallments) * loan.monthlyKisti))}</p>
                           </div>
                         </div>
 
@@ -1259,7 +1263,7 @@ function App() {
                                   <p className="text-xs font-bold text-gray-900">
                                     #{idx + 1} - {dueDate.toLocaleDateString('bn-BD')}
                                   </p>
-                                  <p className="text-xs text-gray-600 mt-1">৳{loan.monthlyKisti.toLocaleString()}</p>
+                                  <p className="text-xs text-gray-600 mt-1">৳{money(loan.monthlyKisti)}</p>
                                 </div>
 
                                 {/* Right: Toggle Button */}
@@ -1290,7 +1294,7 @@ function App() {
                         {/* Full Details */}
                         <div className="mt-4 pt-4 border-t border-gray-200 text-xs text-gray-600">
                           <p>শুরু তারিখ: {new Date(loan.createdDate).toLocaleDateString('bn-BD')}</p>
-                          <p>মোট সুদ: ৳{(loan.totalAmount - loan.principal).toLocaleString()}</p>
+                          <p>মোট সুদ: ৳{money((loan.totalAmount - loan.principal))}</p>
                         </div>
                       </div>
                     )}
@@ -1328,7 +1332,7 @@ function App() {
                           <td className="px-4 py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
                           <td className="px-4 py-3 font-semibold text-gray-900">{member}</td>
                           <td className="px-4 py-3 text-center text-gray-700">{data.count}x</td>
-                          <td className="px-4 py-3 text-right font-bold text-teal-600">৳{data.total.toLocaleString()}</td>
+                          <td className="px-4 py-3 text-right font-bold text-teal-600">৳{money(data.total)}</td>
                           <td className="px-4 py-3 text-gray-600 text-xs">{new Date(data.lastDate).toLocaleDateString('bn-BD')}</td>
                         </tr>
                       ))}
@@ -1348,19 +1352,19 @@ function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-5 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সংগ্রহ</p>
-                  <p className="text-xl md:text-2xl font-bold text-green-600">৳{transactions.reduce((sum, t) => sum + t.amount, 0).toLocaleString()}</p>
+                  <p className="text-xl md:text-2xl font-bold text-green-600">৳{money(transactions.reduce((sum, t) => sum + t.amount, 0))}</p>
                   <p className="text-xs text-gray-500 mt-2">{transactions.length} লেনদেন</p>
                 </div>
 
                 <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 p-5 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">সক্রিয় লোন</p>
-                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.principal, 0).toLocaleString()}</p>
+                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{money(loans.filter(l => l.status === 'active').reduce((sum, l) => sum + l.principal, 0))}</p>
                   <p className="text-xs text-gray-500 mt-2">{loans.filter(l => l.status === 'active').length} টি লোন</p>
                 </div>
 
                 <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-5 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট সুদ আয়</p>
-                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{loans.reduce((sum, l) => { const int = l.principal * (l.interest / 100) * (l.term / 12); return sum + int; }, 0).toLocaleString()}</p>
+                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => { const int = l.principal * (l.interest / 100) * (l.term / 12); return sum + int; }, 0))}</p>
                   <p className="text-xs text-gray-500 mt-2">সব লোন থেকে</p>
                 </div>
 
@@ -1429,16 +1433,16 @@ function App() {
                       <div className="space-y-3 text-sm">
                         <div className="flex justify-between">
                           <span className="text-gray-600">মোট পেমেন্ট:</span>
-                          <span className="font-bold text-gray-900">৳{totalPaid.toLocaleString()}</span>
+                          <span className="font-bold text-gray-900">৳{money(totalPaid)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-600">প্রত্যাশিত:</span>
-                          <span className="font-bold text-gray-900">৳{expectedAmount.toLocaleString()}</span>
+                          <span className="font-bold text-gray-900">৳{money(expectedAmount)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-600">বাকি:</span>
                           <span className={`font-bold ${totalPaid >= expectedAmount ? 'text-green-600' : 'text-red-600'}`}>
-                            ৳{Math.max(expectedAmount - totalPaid, 0).toLocaleString()}
+                            ৳{money(Math.max(expectedAmount - totalPaid, 0))}
                           </span>
                         </div>
                       </div>
@@ -1449,7 +1453,7 @@ function App() {
                           <ul className="text-xs space-y-1">
                             {memberTransactions.map((trans) => (
                               <li key={trans.id} className="text-gray-600 flex justify-between">
-                                <span>{trans.month} - ৳{trans.amount.toLocaleString()} <span className="text-gray-400">({new Date(trans.date).toLocaleDateString('bn-BD')}, {timeLabel(trans.time)})</span></span>
+                                <span>{trans.month} - ৳{money(trans.amount)} <span className="text-gray-400">({new Date(trans.date).toLocaleDateString('bn-BD')}, {timeLabel(trans.time)})</span></span>
                                 <span className="text-green-600 font-semibold">✓</span>
                               </li>
                             ))}
@@ -1486,7 +1490,7 @@ function App() {
                           <td className="px-4 py-3 text-gray-600">{trans.month}</td>
                           <td className="px-4 py-3 text-gray-600 text-xs">{new Date(trans.date).toLocaleDateString('bn-BD')}</td>
                           <td className={`px-4 py-3 text-xs font-semibold ${trans.time && trans.time > '20:00' ? 'text-orange-600' : 'text-gray-600'}`}>{timeLabel(trans.time)}{trans.time && trans.time > '20:00' ? ' · দেরি' : ''}</td>
-                          <td className="px-4 py-3 text-right font-bold text-gray-900">৳{trans.amount.toLocaleString()}</td>
+                          <td className="px-4 py-3 text-right font-bold text-gray-900">৳{money(trans.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1507,9 +1511,9 @@ function App() {
                   <p className="text-xs md:text-sm text-gray-600 mb-3 md:mb-4">সব সদস্যের জন্য প্রতি মাসে জমা দিতে হবে এমন পরিমাণ নির্ধারণ করুন</p>
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 md:gap-3">
                     <input
-                      type="number"
+                      type="number" step="0.01"
                       value={tempContribution}
-                      onChange={(e) => setTempContribution(parseInt(e.target.value) || 1000)}
+                      onChange={(e) => setTempContribution(parseFloat(e.target.value) || 1000)}
                       className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold w-28 md:w-32"
                     />
                     <span className="text-gray-700 font-medium">টাকা</span>
@@ -1528,7 +1532,7 @@ function App() {
                   {savedContribution && (
                     <p className="text-sm text-green-600 mt-3 font-semibold">✓ সংরক্ষিত হয়েছে!</p>
                   )}
-                  <p className="text-sm text-blue-600 mt-4">মোট প্রত্যাশিত: ৳{monthlyContribution.toLocaleString()} × {members.length} সদস্য = ৳{(monthlyContribution * members.length).toLocaleString()}</p>
+                  <p className="text-sm text-blue-600 mt-4">মোট প্রত্যাশিত: ৳{money(monthlyContribution)} × {members.length} সদস্য = ৳{money((monthlyContribution * members.length))}</p>
                 </div>
 
                 {/* Loan Interest Rates */}
@@ -1775,7 +1779,7 @@ function App() {
                       className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                     <input
-                      type="number"
+                      type="number" step="0.01"
                       placeholder="পরিমাণ (টাকা)"
                       value={expenseForm.amount}
                       onChange={(e) => setExpenseForm({...expenseForm, amount: e.target.value})}
@@ -1820,19 +1824,19 @@ function App() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-xl border-2 border-teal-200 p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">মোট খরচ</p>
-                  <p className="text-xl md:text-2xl font-bold text-teal-600">৳{expenses.reduce((s,e)=>s+e.amount,0).toLocaleString()}</p>
+                  <p className="text-xl md:text-2xl font-bold text-teal-600">৳{money(expenses.reduce((s,e)=>s+e.amount,0))}</p>
                   <p className="text-xs text-gray-500 mt-2">{expenses.length} টি রেকর্ড</p>
                 </div>
 
                 <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border-2 border-blue-200 p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">এই মাসের খরচ</p>
-                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0).toLocaleString()}</p>
+                  <p className="text-xl md:text-2xl font-bold text-blue-600">৳{money(expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0))}</p>
                   <p className="text-xs text-gray-500 mt-2">চলমান মাস</p>
                 </div>
 
                 <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200 p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-2">গড় খরচ</p>
-                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{expenses.length > 0 ? Math.round(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length).toLocaleString() : 0}</p>
+                  <p className="text-xl md:text-2xl font-bold text-purple-600">৳{expenses.length > 0 ? money(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length) : 0}</p>
                   <p className="text-xs text-gray-500 mt-2">প্রতি রেকর্ড</p>
                 </div>
               </div>
@@ -1861,7 +1865,7 @@ function App() {
                           <td className="px-6 py-3 font-medium text-gray-900">{expense.description}</td>
                           <td className="px-6 py-3 text-gray-600"><span className="bg-gray-200 px-3 py-1 rounded-full text-xs font-semibold">{expense.category}</span></td>
                           <td className="px-6 py-3 text-gray-600 text-xs">{new Date(expense.date).toLocaleDateString('bn-BD')}</td>
-                          <td className="px-6 py-3 text-right font-bold text-gray-900">৳{expense.amount.toLocaleString()}</td>
+                          <td className="px-6 py-3 text-right font-bold text-gray-900">৳{money(expense.amount)}</td>
                           <td className="px-6 py-3 text-center">
                             <button
                               onClick={() => deleteExpense(expense.id)}
