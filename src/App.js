@@ -4,6 +4,18 @@ import jsPDF from 'jspdf';
 import './App.css';
 
 function App() {
+  // ===================== CALCULATIONS =====================
+  // Calculate totals dynamically from state
+  const calculateTotals = (members, contributions, expenses, loans) => {
+    const totalCollection = contributions.reduce((sum, c) => sum + c.amount, 0);
+    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const activeLoanAmount = loans.filter(l => l.status !== 'completed').reduce((sum, l) => sum + l.totalAmount, 0);
+    const totalInterest = loans.reduce((sum, l) => sum + (l.totalAmount - l.principalAmount), 0);
+    const availableFund = totalCollection - totalExpenses - activeLoanAmount;
+    return { totalCollection, totalExpenses, activeLoanAmount, totalInterest, availableFund };
+  };
+  // =========================================================
+
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
