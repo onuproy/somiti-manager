@@ -111,8 +111,8 @@ function App() {
 
         <div className="relative bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md backdrop-blur-xl bg-opacity-95">
           <div className="text-center mb-8">
-            <div className="text-5xl mb-4 inline-block bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent">💰</div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent mb-2">সমিতি ম্যানেজার</h1>
+            <div className="text-5xl mb-4 inline-block bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent">💰</div>
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent mb-2">সমিতি ম্যানেজার</h1>
             <p className="text-gray-600 text-sm">আপনার সমিতির আর্থিক ব্যবস্থাপনা সহজ করুন</p>
           </div>
 
@@ -125,7 +125,7 @@ function App() {
               <label className="block text-sm font-medium text-gray-700 mb-2">পাসওয়ার্ড</label>
               <input type="password" defaultValue="password" className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="পাসওয়ার্ড" />
             </div>
-            <button type="submit" className="w-full bg-gradient-to-r from-indigo-600 to-pink-600 text-white py-3 rounded-lg font-semibold hover:shadow-lg transform hover:scale-105 transition duration-200">
+            <button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white py-3 rounded-lg font-semibold hover:shadow-lg transform hover:scale-105 transition duration-200">
               প্রবেশ করুন
             </button>
           </form>
@@ -141,9 +141,9 @@ function App() {
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
-      <aside className={`bg-gradient-to-b from-gray-900 to-gray-800 text-white transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'} flex flex-col shadow-xl`}>
-        <div className="p-6 border-b border-gray-700">
-          <h1 className={`text-2xl font-black bg-gradient-to-r from-indigo-400 to-pink-400 bg-clip-text text-transparent ${!sidebarOpen && 'text-center'}`}>
+      <aside className={`bg-gradient-to-b from-gray-50 to-gray-100 text-gray-900 transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'} flex flex-col shadow-xl border-r border-gray-200`}>
+        <div className="p-6 border-b border-gray-200">
+          <h1 className={`text-2xl font-black bg-gradient-to-r from-teal-600 to-cyan-500 bg-clip-text text-transparent ${!sidebarOpen && 'text-center'}`}>
             {sidebarOpen ? '💰 সমিতি' : '💰'}
           </h1>
         </div>
@@ -154,8 +154,8 @@ function App() {
               onClick={() => setActiveTab(item.id)}
               className={`w-full text-left px-4 py-3 rounded-lg font-medium transition duration-200 ${
                 activeTab === item.id
-                  ? 'bg-gradient-to-r from-indigo-600 to-pink-600 text-white shadow-lg'
-                  : 'text-gray-300 hover:bg-gray-700 hover:text-white'
+                  ? 'bg-gradient-to-r from-teal-600 to-cyan-500 text-white shadow-lg'
+                  : 'text-gray-700 hover:bg-gray-200 hover:text-teal-700'
               }`}
               title={item.label}
             >
@@ -164,8 +164,8 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="p-4 border-t border-gray-700">
-          <button onClick={() => setIsLoggedIn(false)} className="w-full text-left px-4 py-3 rounded-lg text-gray-300 hover:bg-gray-700 hover:text-white font-medium transition">
+        <div className="p-4 border-t border-gray-200">
+          <button onClick={() => setIsLoggedIn(false)} className="w-full text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-200 hover:text-teal-700 font-medium transition">
             {sidebarOpen ? '🚪 লগআউট' : '🚪'}
           </button>
         </div>
@@ -282,7 +282,7 @@ function App() {
                 </div>
                 <button
                   onClick={() => setShowAddMember(!showAddMember)}
-                  className="bg-gradient-to-r from-indigo-600 to-pink-600 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold text-sm md:text-base hover:shadow-lg transition whitespace-nowrap"
+                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold text-sm md:text-base hover:shadow-lg transition whitespace-nowrap"
                 >
                   {showAddMember ? '✕ বাতিল' : '+ নতুন সদস্য'}
                 </button>
@@ -488,7 +488,7 @@ function App() {
                         setSavedMessage(true);
                         setTimeout(() => setSavedMessage(false), 2000);
                       }}
-                      className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                      className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition"
                     >
                       ✓ সংরক্ষণ করুন
                     </button>
