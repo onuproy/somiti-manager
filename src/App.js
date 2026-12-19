@@ -52,11 +52,59 @@ function App() {
     { label: 'ব্যালেন্স', value: 95000, prev: 54000, icon: '✨', gradient: 'from-green-500 to-green-600' },
   ];
 
-  const loans = [
-    { id: 1, member: 'রহিম আহমেদ', amount: 50000, interest: 10, status: 'active', paid: 25000 },
-    { id: 2, member: 'করিম খান', amount: 30000, interest: 12, status: 'active', paid: 15000 },
-    { id: 3, member: 'ফাতিমা আক্তার', amount: 20000, interest: 8, status: 'completed', paid: 20000 },
-  ];
+  const [loans, setLoans] = useState([
+    {
+      id: 1,
+      memberId: 1,
+      member: 'রহিম আহমেদ',
+      principal: 50000,
+      interest: 10,
+      term: 6,
+      totalAmount: 52500,
+      monthlyKisti: 8750,
+      status: 'active',
+      paidInstallments: 3,
+      totalInstallments: 6,
+      createdDate: '2026-10-01'
+    },
+    {
+      id: 2,
+      memberId: 2,
+      member: 'করিম খান',
+      principal: 30000,
+      interest: 12,
+      term: 6,
+      totalAmount: 31800,
+      monthlyKisti: 5300,
+      status: 'active',
+      paidInstallments: 2,
+      totalInstallments: 6,
+      createdDate: '2026-11-01'
+    },
+    {
+      id: 3,
+      memberId: 3,
+      member: 'ফাতিমা আক্তার',
+      principal: 20000,
+      interest: 8,
+      term: 3,
+      totalAmount: 20400,
+      monthlyKisti: 6800,
+      status: 'completed',
+      paidInstallments: 3,
+      totalInstallments: 3,
+      createdDate: '2026-09-01'
+    },
+  ]);
+
+  // Loan Form State
+  const [showLoanForm, setShowLoanForm] = useState(false);
+  const [loanForm, setLoanForm] = useState({
+    memberId: '',
+    principal: '',
+    interest: 10,
+    term: 6
+  });
 
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
@@ -105,6 +153,47 @@ function App() {
     setMembers(members.map(m =>
       m.id === id ? { ...m, status: m.status === 'paid' ? 'pending' : 'paid' } : m
     ));
+  };
+
+  // Loan Functions
+  const calculateLoanDetails = (principal, interest, term) => {
+    const totalInterest = principal * (interest / 100) * (term / 12);
+    const totalAmount = principal + totalInterest;
+    const monthlyKisti = totalAmount / term;
+    return { totalInterest, totalAmount, monthlyKisti };
+  };
+
+  const createLoan = () => {
+    if (!loanForm.memberId || !loanForm.principal) {
+      alert('দয়া করে সব তথ্য পূরণ করুন');
+      return;
+    }
+
+    const member = members.find(m => m.id === parseInt(loanForm.memberId));
+    const { totalInterest, totalAmount, monthlyKisti } = calculateLoanDetails(
+      parseInt(loanForm.principal),
+      loanForm.interest,
+      loanForm.term
+    );
+
+    const newLoan = {
+      id: Date.now(),
+      memberId: parseInt(loanForm.memberId),
+      member: member.name,
+      principal: parseInt(loanForm.principal),
+      interest: loanForm.interest,
+      term: loanForm.term,
+      totalAmount: Math.round(totalAmount),
+      monthlyKisti: Math.round(monthlyKisti),
+      status: 'active',
+      paidInstallments: 0,
+      totalInstallments: loanForm.term,
+      createdDate: new Date().toISOString().split('T')[0]
+    };
+
+    setLoans([...loans, newLoan]);
+    setLoanForm({ memberId: '', principal: '', interest: 10, term: 6 });
+    setShowLoanForm(false);
   };
 
   const paidCount = members.filter(m => m.status === 'paid').length;
@@ -445,29 +534,169 @@ function App() {
           )}
 
           {activeTab === 'loans' && (
-            <div className="p-8 max-w-6xl mx-auto">
-              <h2 className="text-3xl font-bold text-gray-900 mb-6">💳 লোন ব্যবস্থাপনা</h2>
+            <div className="p-4 md:p-8 max-w-6xl mx-auto">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                <h2 className="text-2xl md:text-3xl font-bold text-gray-900">💳 লোন ব্যবস্থাপনা</h2>
+                <button
+                  onClick={() => setShowLoanForm(!showLoanForm)}
+                  className="bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold hover:shadow-lg transition text-sm md:text-base"
+                >
+                  + নতুন লোন
+                </button>
+              </div>
+
+              {/* Loan Form */}
+              {showLoanForm && (
+                <div className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 mb-8 shadow-sm">
+                  <h3 className="text-lg font-bold text-gray-900 mb-6">লোন তৈরি করুন</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                    <div>
+                      <label className="block font-semibold text-gray-900 mb-2">সদস্য নির্বাচন:</label>
+                      <select
+                        value={loanForm.memberId}
+                        onChange={(e) => setLoanForm({ ...loanForm, memberId: e.target.value })}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      >
+                        <option value="">-- সদস্য বেছে নিন --</option>
+                        {members.map(m => (
+                          <option key={m.id} value={m.id}>{m.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-gray-900 mb-2">লোনের পরিমাণ:</label>
+                      <input
+                        type="number"
+                        value={loanForm.principal}
+                        onChange={(e) => setLoanForm({ ...loanForm, principal: e.target.value })}
+                        placeholder="টাকা"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-gray-900 mb-2">সুদের হার (%):</label>
+                      <select
+                        value={loanForm.interest}
+                        onChange={(e) => setLoanForm({ ...loanForm, interest: parseInt(e.target.value) })}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      >
+                        <option value={5}>5%</option>
+                        <option value={8}>8%</option>
+                        <option value={10}>10%</option>
+                        <option value={12}>12%</option>
+                        <option value={15}>15%</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-gray-900 mb-2">মেয়াদ (মাস):</label>
+                      <select
+                        value={loanForm.term}
+                        onChange={(e) => setLoanForm({ ...loanForm, term: parseInt(e.target.value) })}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      >
+                        <option value={3}>3 মাস</option>
+                        <option value={6}>6 মাস</option>
+                        <option value={8}>8 মাস</option>
+                        <option value={12}>12 মাস</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {loanForm.principal && (
+                    <div className="mt-6 p-4 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border border-teal-200">
+                      {(() => {
+                        const { totalInterest, totalAmount, monthlyKisti } = calculateLoanDetails(
+                          parseInt(loanForm.principal),
+                          loanForm.interest,
+                          loanForm.term
+                        );
+                        return (
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                            <div>
+                              <p className="text-xs text-gray-600">সুদ</p>
+                              <p className="text-lg font-bold text-gray-900">৳{totalInterest.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-600">মোট</p>
+                              <p className="text-lg font-bold text-gray-900">৳{totalAmount.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-600">মাসিক</p>
+                              <p className="text-lg font-bold text-teal-600">৳{monthlyKisti.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-600">কিস্তি</p>
+                              <p className="text-lg font-bold text-gray-900">{loanForm.term}</p>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  <div className="mt-6 flex gap-3">
+                    <button
+                      onClick={createLoan}
+                      className="flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-2 md:py-3 rounded-lg font-semibold hover:shadow-lg transition"
+                    >
+                      ✓ লোন তৈরি করুন
+                    </button>
+                    <button
+                      onClick={() => setShowLoanForm(false)}
+                      className="flex-1 bg-gray-300 text-gray-900 py-2 md:py-3 rounded-lg font-semibold hover:bg-gray-400 transition"
+                    >
+                      ✕ বাতিল
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Loans List */}
               <div className="grid grid-cols-1 gap-6">
                 {loans.map((loan) => (
-                  <div key={loan.id} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg transition">
-                    <div className="flex items-start justify-between">
+                  <div key={loan.id} className="bg-white rounded-xl border border-gray-200 p-4 md:p-6 hover:shadow-lg transition">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
                       <div>
                         <h3 className="text-lg font-bold text-gray-900">{loan.member}</h3>
-                        <p className="text-sm text-gray-600 mt-1">৳{loan.amount.toLocaleString()} @ {loan.interest}% সুদ ({loan.paid.toLocaleString()} / {loan.amount.toLocaleString()} প্রদান)</p>
+                        <p className="text-sm text-gray-600 mt-1">৳{loan.principal.toLocaleString()} @ {loan.interest}% সুদ ({loan.term} মাস)</p>
                       </div>
-                      <span className={`px-4 py-2 rounded-full text-xs font-semibold ${
+                      <span className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap ${
                         loan.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
                       }`}>
                         {loan.status === 'completed' ? '✓ সম্পূর্ণ' : '⏳ চলমান'}
                       </span>
                     </div>
-                    <div className="mt-4 bg-gray-100 rounded-lg h-2 overflow-hidden">
+
+                    <div className="bg-gray-100 rounded-lg h-2 overflow-hidden mb-4">
                       <div
-                        className="bg-gradient-to-r from-indigo-600 to-pink-600 h-full transition-all duration-300"
-                        style={{ width: `${(loan.paid / loan.amount) * 100}%` }}
+                        className="bg-gradient-to-r from-teal-600 to-cyan-500 h-full transition-all duration-300"
+                        style={{ width: `${(loan.paidInstallments / loan.totalInstallments) * 100}%` }}
                       ></div>
                     </div>
-                    <p className="text-xs text-gray-600 mt-2">৳{loan.paid.toLocaleString()} / ৳{loan.amount.toLocaleString()} প্রদান করা হয়েছে</p>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center text-sm mb-4">
+                      <div>
+                        <p className="text-gray-600">মাসিক কিস্তি</p>
+                        <p className="font-bold text-gray-900">৳{loan.monthlyKisti.toLocaleString()}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">মোট টাকা</p>
+                        <p className="font-bold text-gray-900">৳{loan.totalAmount.toLocaleString()}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">প্রদান করা</p>
+                        <p className="font-bold text-green-600">{loan.paidInstallments}/{loan.totalInstallments}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">বাকি</p>
+                        <p className="font-bold text-orange-600">{loan.totalInstallments - loan.paidInstallments}</p>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-gray-600">সুদ সহ মোট: ৳{loan.totalAmount.toLocaleString()} | শুরু: {loan.createdDate}</p>
                   </div>
                 ))}
               </div>
