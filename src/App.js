@@ -362,8 +362,10 @@ function App() {
   };
 
   const changeInstallments = async (loan, delta) => {
+    if (loan.status === 'completed') return;
     const paid = Math.min(Math.max(loan.paidInstallments + delta, 0), loan.totalInstallments);
     const status = paid >= loan.totalInstallments ? 'completed' : 'active';
+    if (status === 'completed' && !window.confirm('এটি শেষ কিস্তি। পরিশোধ করলে লোনটি "পরিশোধিত" হয়ে লক হয়ে যাবে এবং আর বদলানো যাবে না। নিশ্চিত?')) return;
     const { error } = await supabase.from('loans').update({ paid_installments: paid, status }).eq('id', loan.id);
     if (error) {
       alert('কিস্তি আপডেট করা যায়নি: ' + error.message);
@@ -1274,12 +1276,18 @@ function App() {
                         </div>
 
                         {/* Installments List - Table format */}
-                        <p className="text-xs font-bold text-gray-900 mb-3">কিস্তি সূচি (টগল করে পরিশোধ চিহ্নিত করুন):</p>
+                        {loan.status === 'completed' ? (
+                          <p className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-3">🔒 লোন সম্পূর্ণ পরিশোধিত। এটি লক করা আছে, আর বদলানো যাবে না।</p>
+                        ) : (
+                          <p className="text-xs font-bold text-gray-900 mb-3">কিস্তি সূচি (ক্রমানুসারে টগল করে পরিশোধ চিহ্নিত করুন):</p>
+                        )}
                         <div className="space-y-2">
                           {Array.from({ length: loan.totalInstallments }).map((_, idx) => {
                             const dueDate = new Date(loan.createdDate);
                             dueDate.setMonth(dueDate.getMonth() + idx + 1);
                             const isPaid = idx < loan.paidInstallments;
+                            const locked = loan.status === 'completed';
+                            const canToggle = !locked && (idx === loan.paidInstallments || idx === loan.paidInstallments - 1);
 
                             return (
                               <div
@@ -1300,10 +1308,12 @@ function App() {
 
                                 {/* Right: Toggle Button */}
                                 <button
-                                  onClick={() => changeInstallments(loan, isPaid ? -1 : 1)}
-                                  className={`ml-4 relative inline-flex h-7 w-14 items-center rounded-full transition cursor-pointer flex-shrink-0 ${
+                                  onClick={() => canToggle && changeInstallments(loan, isPaid ? -1 : 1)}
+                                  disabled={!canToggle}
+                                  title={locked ? 'লোন পরিশোধিত, লক করা' : (canToggle ? '' : 'কিস্তি ক্রমানুসারে পরিশোধ করুন')}
+                                  className={`ml-4 relative inline-flex h-7 w-14 items-center rounded-full transition flex-shrink-0 ${
                                     isPaid ? 'bg-green-500' : 'bg-orange-400'
-                                  }`}
+                                  } ${canToggle ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
                                 >
                                   <span
                                     className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
