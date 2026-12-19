@@ -552,49 +552,37 @@ function App() {
                       </label>
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="grid grid-cols-2 gap-2 mb-3">
-                      {editingId === member.id ? (
-                        <>
-                          <button
-                            onClick={() => saveEdit(member.id)}
-                            className="bg-gradient-to-r from-green-600 to-green-700 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
-                          >
-                            ✓ সংরক্ষণ
-                          </button>
-                          <button
-                            onClick={() => setEditingId(null)}
-                            className="bg-gray-300 hover:bg-gray-400 text-gray-900 px-3 py-2 rounded-lg font-medium text-xs transition"
-                          >
-                            ✕ বাতিল
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => startEdit(member)}
-                            className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
-                          >
-                            ✏️ সম্পাদনা
-                          </button>
-                          <button
-                            onClick={() => deleteMember(member.id)}
-                            className="bg-gradient-to-r from-red-600 to-red-700 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
-                          >
-                            🗑️ মুছুন
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    {/* History Button */}
-                    {editingId !== member.id && (
-                      <button
-                        onClick={() => setShowContributionHistory(member.id)}
-                        className="w-full bg-gradient-to-r from-teal-600 to-cyan-500 text-white px-3 py-2 rounded-lg font-medium text-xs hover:shadow-lg transition"
-                      >
-                        📊 অবদান ইতিহাস
-                      </button>
+                    {/* Action Buttons - Edit/Save/Cancel only, NO Delete */}
+                    {editingId === member.id ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={() => saveEdit(member.id)}
+                          className="bg-green-600 text-white px-3 py-2 rounded-lg font-medium text-xs hover:bg-green-700 transition"
+                        >
+                          ✓ সংরক্ষণ
+                        </button>
+                        <button
+                          onClick={() => setEditingId(null)}
+                          className="bg-gray-300 text-gray-900 px-3 py-2 rounded-lg font-medium text-xs hover:bg-gray-400 transition"
+                        >
+                          ✕ বাতিল
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={() => setShowContributionHistory(member.id)}
+                          className="bg-teal-100 text-teal-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-teal-200 transition"
+                        >
+                          📊 ইতিহাস
+                        </button>
+                        <button
+                          onClick={() => startEdit(member)}
+                          className="bg-blue-100 text-blue-700 px-3 py-2 rounded-lg font-medium text-xs hover:bg-blue-200 transition"
+                        >
+                          ✏️ সম্পাদনা
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
