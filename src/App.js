@@ -222,6 +222,7 @@ function App() {
   const [monthlyStart, setMonthlyStart] = useState('');
   const [tempMonthlyStart, setTempMonthlyStart] = useState('');
   const [savedStart, setSavedStart] = useState(false);
+  const [settingsTab, setSettingsTab] = useState('general');
   const [meetingDay, setMeetingDay] = useState(5);
   const [tempMeetingDay, setTempMeetingDay] = useState(5);
   const [savedMeeting, setSavedMeeting] = useState(false);
@@ -1930,8 +1931,22 @@ function App() {
 
           {activeTab === 'settings' && (
             <div className="p-4 md:p-8 max-w-full md:max-w-6xl mx-auto">
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4 md:mb-6">⚙️ সেটিংস</h2>
+              <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-3 md:mb-6">⚙️ সেটিংস</h2>
+              <div role="tablist" aria-label="সেটিংস বিভাগ" className="flex gap-2 overflow-x-auto pb-2 mb-3 md:mb-4">
+                {[['general', '🗓️ জমা ও মিটিং'], ['loan', '💳 লোন'], ['members', '👥 সদস্য'], ['export', '📥 ডাউনলোড'], ['reset', '🧹 নতুন শুরু']].map(([k, label]) => (
+                  <button
+                    key={k}
+                    role="tab"
+                    aria-selected={settingsTab === k}
+                    onClick={() => setSettingsTab(k)}
+                    className={'whitespace-nowrap h-9 px-3 rounded-lg text-sm font-semibold transition ' + (settingsTab === k ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200')}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="bg-white rounded-xl border border-gray-200 p-4 md:p-8 shadow-sm">
+                {settingsTab === 'general' && (<>
                 <div className="mb-6 md:mb-8">
                   <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
                     মাসিক জমার পরিমাণ
@@ -1943,7 +1958,7 @@ function App() {
                       value={tempContribution}
                       aria-label="মাসিক জমার পরিমাণ"
                       onChange={(e) => setTempContribution(e.target.value)}
-                      className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold w-28 md:w-32"
+                      className="h-9 px-3 text-sm font-semibold rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 w-28"
                     />
                     <span className="text-gray-700 font-medium">টাকা</span>
                     <button
@@ -2041,6 +2056,9 @@ function App() {
                   )}
                 </div>
 
+                </>)}
+
+                {settingsTab === 'loan' && (<>
                 {/* Loan Interest Rates */}
                 <div className="mb-6 md:mb-8">
                   <label className="block text-base md:text-lg font-semibold text-gray-900 mb-2 md:mb-4">
@@ -2053,7 +2071,7 @@ function App() {
                       value={tempLoanInterestRates}
                       aria-label="সুদের হারের তালিকা"
                       onChange={(e) => setTempLoanInterestRates(e.target.value)}
-                      className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold flex-1"
+                      className="h-9 px-3 text-sm font-semibold rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 flex-1 w-full"
                     />
                     <button
                       onClick={() => {
@@ -2092,7 +2110,7 @@ function App() {
                       value={tempLoanTerms}
                       aria-label="মেয়াদের তালিকা"
                       onChange={(e) => setTempLoanTerms(e.target.value)}
-                      className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold flex-1"
+                      className="h-9 px-3 text-sm font-semibold rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 flex-1 w-full"
                     />
                     <button
                       onClick={() => {
@@ -2119,8 +2137,10 @@ function App() {
                   <p className="text-sm text-blue-600 mt-4">বর্তমান: {loanTerms}</p>
                 </div>
 
-                {/* Member Management Section */}
-                <div className="mb-6 md:mb-8 pt-6 md:pt-8 border-t-2 border-gray-200">
+                </>)}
+
+                {settingsTab === 'members' && (
+                <div>
                   <div className="flex items-center justify-between mb-4 md:mb-6">
                     <h3 className="text-lg md:text-xl font-bold text-gray-900">👥 সদস্য পরিচালনা</h3>
                     <span className={PILL}>মোট: {members.length} জন</span>
@@ -2208,8 +2228,10 @@ function App() {
                   </div>
                 </div>
 
-                {/* Export Section */}
-                <div className="mb-6 md:mb-8 pt-6 md:pt-8 border-t-2 border-gray-200">
+                )}
+
+                {settingsTab === 'export' && (
+                <div>
                   <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4 md:mb-6">📥 ডাউনলোড</h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
@@ -2261,8 +2283,10 @@ function App() {
                   </div>
                 </div>
 
-                {/* Reset Section */}
-                <div className="pt-6 md:pt-8 border-t-2 border-gray-200">
+                )}
+
+                {settingsTab === 'reset' && (
+                <div>
                   <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">🧹 নতুন করে শুরু করুন</h3>
                   <p className="text-sm text-gray-600 mb-4">ডেমো তথ্য থেকে মুক্ত হয়ে একদম ফ্রেশ সিস্টেম শুরু করতে চাইলে এখান থেকে সব মুছে ফেলুন। সদস্য, জমা, লোন ও খরচ ডেটাবেজ থেকেও মুছে যাবে। এটি আর ফেরত আনা যাবে না।</p>
                   <button
@@ -2272,6 +2296,7 @@ function App() {
                     🧹 সব তথ্য মুছে ফেলুন
                   </button>
                 </div>
+                )}
               </div>
             </div>
           )}
