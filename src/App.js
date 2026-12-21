@@ -14,10 +14,33 @@ const monthYearLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(
 const monthLongLabel = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
   .toLocaleDateString('bn-BD', { month: 'long' });
 const money = (n) => {
-  const r = Math.round((Number(n) || 0) * 100) / 100;
+  const r0 = Math.round((Number(n) || 0) * 100) / 100;
+  const r = r0 === 0 ? 0 : r0; // -0 দেখানো হবে না
   return Number.isInteger(r) ? r.toLocaleString() : r.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 const taka = (n) => '৳' + money(n);
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const MAX_AMOUNT = 1000000000;
+const validAmount = (n) => Number.isFinite(n) && n > 0 && n <= MAX_AMOUNT;
+const bnToEn = (str) => String(str).replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+// "5, 7.5,10" -> [5, 7.5, 10] (ভুল মান বাদ যায়)
+const parseList = (str, { integer = false, min = 0, max = 100 } = {}) =>
+  bnToEn(str).split(',').map(x => x.trim()).filter(Boolean).map(Number)
+    .filter(n => Number.isFinite(n) && n >= min && n <= max && (!integer || Number.isInteger(n)));
+const listTokenCount = (str) => bnToEn(str).split(',').map(x => x.trim()).filter(Boolean).length;
+// লোনের হিসাব: শেষ কিস্তিতে পয়সার ব্যবধান সমন্বয় হয়, তাই মোট কখনো বেশি/কম হয় না
+const loanRepaidAmount = (l) => (l.paidInstallments >= l.totalInstallments ? l.totalAmount : round2(l.paidInstallments * l.monthlyKisti));
+const loanOutstanding = (l) => Math.max(round2(l.totalAmount - loanRepaidAmount(l)), 0);
+const installmentAmount = (l, idx) => (idx === l.totalInstallments - 1 ? round2(l.totalAmount - (l.totalInstallments - 1) * l.monthlyKisti) : l.monthlyKisti);
+// n মাস পরের তারিখ; মাসে সেই দিন না থাকলে মাসের শেষ দিন (৩১ জানুয়ারি + ১ মাস = ২৮ ফেব্রুয়ারি)
+const dueDateFor = (iso, n) => {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  const t = (m - 1) + n;
+  const ty = y + Math.floor(t / 12);
+  const tm = ((t % 12) + 12) % 12;
+  const last = new Date(ty, tm + 1, 0).getDate();
+  return new Date(ty, tm, Math.min(d, last));
+};
 const dhakaNow = () => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).reduce((a, p) => ({ ...a, [p.type]: p.value }), {});
@@ -28,7 +51,7 @@ const timeLabel = (t) => {
   const [h, m] = t.split(':').map(Number);
   const period = h < 12 ? 'সকাল' : h < 16 ? 'দুপুর' : h < 18 ? 'বিকাল' : 'সন্ধ্যা/রাত';
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  return period + ' ' + h12.toLocaleString('bn-BD') + ':' + String(m).padStart(2, '0').replace(/d/g, d => Number(d).toLocaleString('bn-BD'));
+  return period + ' ' + h12.toLocaleString('bn-BD') + ':' + String(m).padStart(2, '0').replace(/\d/g, d => Number(d).toLocaleString('bn-BD'));
 };
 const NAV_ICONS = {
   dashboard: 'M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6v-9h-6v9zm0-16v4h6V4h-6z',
@@ -312,7 +335,7 @@ function App() {
   const filteredTransactions = transactions.filter(t =>
     (selectedYear === 'সব' || t.ym.slice(0, 4) === selectedYear) &&
     (selectedMonth === 'সব' || t.ym.slice(5, 7) === selectedMonth) &&
-    (selectedTime === 'সব' || (selectedTime === 'late' ? !!t.time && t.time > '20:00' : !!t.time && t.time <= '20:00'))
+    (selectedTime === 'সব' || (selectedTime === 'late' ? !!t.time && t.time.slice(0, 5) > '20:00' : (!t.time || t.time.slice(0, 5) <= '20:00')))
   );
 
   const saveSetting = async (key, value) => {
@@ -323,8 +346,21 @@ function App() {
   const addContribution = async (memberId) => {
     if (savingContribution) return;
     const amount = parseFloat(contributionForm.amount);
-    if (!amount || !contributionForm.month || !contributionForm.date) {
+    if (!contributionForm.month || !contributionForm.date) {
       alert('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
+      return;
+    }
+    if (!validAmount(amount)) {
+      alert('জমার পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
+      return;
+    }
+    const now = dhakaNow();
+    if (contributionForm.month > now.date.slice(0, 7)) {
+      alert('ভবিষ্যতের মাসের জমা আগে থেকে যোগ করা যাবে না');
+      return;
+    }
+    if (contributionForm.date > now.date) {
+      alert('জমার তারিখ আজকের পরের হতে পারবে না');
       return;
     }
     if (contributions.some(c => c.memberId === memberId && c.month === contributionForm.month)) {
@@ -332,7 +368,6 @@ function App() {
       return;
     }
     setSavingContribution(true);
-    const now = dhakaNow();
     const { data, error } = await supabase
       .from('contributions')
       .insert({ member_id: memberId, month: contributionForm.month, amount, date: contributionForm.date, paid_time: contributionForm.date === now.date ? now.time : null, status: 'paid' })
@@ -371,13 +406,17 @@ function App() {
 
   const addExpense = async () => {
     const amount = parseFloat(expenseForm.amount);
-    if (!expenseForm.description || !amount) {
-      alert('দয়া করে বর্ণনা ও পরিমাণ দিন');
+    if (!expenseForm.description.trim() || !expenseForm.date) {
+      alert('দয়া করে বর্ণনা ও তারিখ দিন');
+      return;
+    }
+    if (!validAmount(amount)) {
+      alert('খরচের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
       return;
     }
     const { data, error } = await supabase
       .from('expenses')
-      .insert({ description: expenseForm.description, amount, date: expenseForm.date, category: expenseForm.category })
+      .insert({ description: expenseForm.description.trim(), amount, date: expenseForm.date, category: expenseForm.category })
       .select()
       .single();
     if (error) {
@@ -511,18 +550,29 @@ function App() {
   // Loan Functions
   const calculateLoanDetails = (principal, interest, term) => {
     // সুদ = আসলের শতকরা হার (মেয়াদের উপর নির্ভর করে না); মেয়াদ শুধু কিস্তির সংখ্যা ঠিক করে
-    const totalInterest = principal * (interest / 100);
-    const totalAmount = principal + totalInterest;
-    const monthlyKisti = totalAmount / term;
+    const totalInterest = round2(principal * (interest / 100));
+    const totalAmount = round2(principal + totalInterest);
+    const monthlyKisti = round2(totalAmount / term);
     return { totalInterest, totalAmount, monthlyKisti };
   };
+
+  // সেটিংসের তালিকা থেকে বৈধ সুদের হার (দশমিক চলবে, যেমন ৭.৫) ও মেয়াদ
+  const rateOptions = parseList(loanInterestRates, { min: 0, max: 100 });
+  const termOptions = parseList(loanTerms, { integer: true, min: 1, max: 120 });
+  const loanInterest = rateOptions.includes(loanForm.interest) ? loanForm.interest : (rateOptions[0] ?? 10);
+  const loanTerm = termOptions.includes(loanForm.term) ? loanForm.term : (termOptions[0] ?? 6);
 
   const membersWithActiveLoan = new Set(loanRows.filter(l => l.status !== 'completed').map(l => l.memberId));
   const eligibleMembers = members.filter(m => !membersWithActiveLoan.has(m.id));
 
   const createLoan = async () => {
-    if (!loanForm.memberId || !loanForm.principal) {
-      alert('দয়া করে সব তথ্য পূরণ করুন');
+    const principal = parseFloat(loanForm.principal);
+    if (!loanForm.memberId) {
+      alert('দয়া করে সদস্য বাছাই করুন');
+      return;
+    }
+    if (!validAmount(principal)) {
+      alert('লোনের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
       return;
     }
 
@@ -531,22 +581,21 @@ function App() {
       return;
     }
 
-    const principal = parseFloat(loanForm.principal);
-    const { totalAmount, monthlyKisti } = calculateLoanDetails(principal, loanForm.interest, loanForm.term);
+    const { totalAmount, monthlyKisti } = calculateLoanDetails(principal, loanInterest, loanTerm);
 
     const { data, error } = await supabase
       .from('loans')
       .insert({
         member_id: parseInt(loanForm.memberId),
         principal,
-        interest: loanForm.interest,
-        term: loanForm.term,
-        total_amount: Math.round(totalAmount * 100) / 100,
-        monthly_kisti: Math.round(monthlyKisti * 100) / 100,
+        interest: loanInterest,
+        term: loanTerm,
+        total_amount: totalAmount,
+        monthly_kisti: monthlyKisti,
         status: 'active',
         paid_installments: 0,
-        total_installments: loanForm.term,
-        created_date: new Date().toISOString().split('T')[0],
+        total_installments: loanTerm,
+        created_date: dhakaNow().date,
       })
       .select()
       .single();
@@ -567,10 +616,10 @@ function App() {
   const totalContributions = contributions.reduce((s, c) => s + c.amount, 0);
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
   const activeLoanList = loans.filter(l => l.status === 'active');
-  const outstandingLoan = activeLoanList.reduce((s, l) => s + (l.totalAmount - l.paidInstallments * l.monthlyKisti), 0);
-  const loanRepaid = loans.reduce((s, l) => s + l.paidInstallments * l.monthlyKisti, 0);
+  const outstandingLoan = round2(activeLoanList.reduce((s, l) => s + loanOutstanding(l), 0));
+  const loanRepaid = round2(loans.reduce((s, l) => s + loanRepaidAmount(l), 0));
   const loanDisbursed = loans.reduce((s, l) => s + l.principal, 0);
-  const cashBalance = totalContributions + loanRepaid - loanDisbursed - totalExpenses;
+  const cashBalance = round2(totalContributions + loanRepaid - loanDisbursed - totalExpenses);
 
   const kpis = [
     { label: 'মোট সংগ্রহ', value: totalContributions, sub: `${contributions.length}টি জমার রেকর্ড`, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
@@ -590,7 +639,21 @@ function App() {
     expense: expenses.filter(e => e.date.slice(0, 7) === m).reduce((s, e) => s + e.amount, 0),
   }));
 
-  const isoDate = new Date().toISOString().split('T')[0];
+  // রিপোর্টে প্রত্যাশিত জমা: মাসিক জমা শুরুর মাস (না থাকলে প্রথম জমার মাস) থেকে এই মাস পর্যন্ত, বাছাই করা সাল/মাসের মধ্যে
+  const dueStart = monthlyStart || (contributions.length ? contributions.map(c => c.month).sort()[0] : currentMonth);
+  const dueMonths = (() => {
+    const out = [];
+    let [y, m] = dueStart.split('-').map(Number);
+    const [cy, cm] = currentMonth.split('-').map(Number);
+    while ((y < cy || (y === cy && m <= cm)) && out.length < 600) {
+      const ym = y + '-' + String(m).padStart(2, '0');
+      if ((selectedYear === 'সব' || ym.slice(0, 4) === selectedYear) && (selectedMonth === 'সব' || ym.slice(5, 7) === selectedMonth)) out.push(ym);
+      m += 1;
+      if (m > 12) { m = 1; y += 1; }
+    }
+    return out;
+  })();
+  const isoDate = dhakaNow().date;
 
   const runExport = async (fn) => {
     try {
@@ -605,7 +668,7 @@ function App() {
       pdfSummary([
         ['মোট সদস্য', String(members.length)],
         ['জমা হয়েছে', String(paidCount)],
-        ['বকেয়া', String(members.length - paidCount)],
+        ['বকেয়া', String(members.filter(m => m.status === 'pending').length)],
         ['মাসিক জমা', taka(monthlyContribution)],
       ]) +
       pdfTable('সদস্য তালিকা', [
@@ -1192,12 +1255,12 @@ function App() {
                     <div>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">সুদের হার</label>
                       <select
-                        value={loanForm.interest}
-                        onChange={(e) => setLoanForm({ ...loanForm, interest: parseInt(e.target.value) })}
+                        value={loanInterest}
+                        onChange={(e) => setLoanForm({ ...loanForm, interest: parseFloat(e.target.value) })}
                         className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                       >
-                        {loanInterestRates.split(',').map((rate) => (
-                          <option key={rate} value={parseInt(rate)}>{rate}%</option>
+                        {rateOptions.map((rate, i) => (
+                          <option key={i} value={rate}>{rate}%</option>
                         ))}
                       </select>
                     </div>
@@ -1205,24 +1268,24 @@ function App() {
                     <div>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">কত মাসে শোধ</label>
                       <select
-                        value={loanForm.term}
-                        onChange={(e) => setLoanForm({ ...loanForm, term: parseInt(e.target.value) })}
+                        value={loanTerm}
+                        onChange={(e) => setLoanForm({ ...loanForm, term: parseInt(e.target.value, 10) })}
                         className="w-full h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
                       >
-                        {loanTerms.split(',').map((term) => (
-                          <option key={term} value={parseInt(term)}>{term} মাস</option>
+                        {termOptions.map((term, i) => (
+                          <option key={i} value={term}>{term} মাস</option>
                         ))}
                       </select>
                     </div>
                   </div>
 
-                  {loanForm.principal && (
+                  {validAmount(parseFloat(loanForm.principal)) && (
                     <div className="mt-3 md:mt-5 p-3 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border border-teal-200">
                       {(() => {
                         const { totalInterest, totalAmount, monthlyKisti } = calculateLoanDetails(
                           parseFloat(loanForm.principal),
-                          loanForm.interest,
-                          loanForm.term
+                          loanInterest,
+                          loanTerm
                         );
                         return (
                           <div className="grid grid-cols-4 gap-1 md:gap-4 text-center">
@@ -1240,7 +1303,7 @@ function App() {
                             </div>
                             <div>
                               <p className="text-[10px] md:text-xs text-gray-600">কিস্তি সংখ্যা</p>
-                              <p className="text-xs md:text-lg font-bold text-gray-900">{loanForm.term}</p>
+                              <p className="text-xs md:text-lg font-bold text-gray-900">{loanTerm}</p>
                             </div>
                           </div>
                         );
@@ -1318,7 +1381,7 @@ function App() {
                           </div>
                           <div className="text-center">
                             <p className="text-xs text-gray-600">বাকি</p>
-                            <p className="font-bold text-orange-600">৳{money(((loan.totalInstallments - loan.paidInstallments) * loan.monthlyKisti))}</p>
+                            <p className="font-bold text-orange-600">৳{money(loanOutstanding(loan))}</p>
                           </div>
                         </div>
 
@@ -1330,8 +1393,7 @@ function App() {
                         )}
                         <div className="space-y-2">
                           {Array.from({ length: loan.totalInstallments }).map((_, idx) => {
-                            const dueDate = new Date(loan.createdDate);
-                            dueDate.setMonth(dueDate.getMonth() + idx + 1);
+                            const dueDate = dueDateFor(loan.createdDate, idx + 1);
                             const isPaid = idx < loan.paidInstallments;
                             const locked = loan.status === 'completed';
                             const canToggle = !locked && (idx === loan.paidInstallments || idx === loan.paidInstallments - 1);
@@ -1350,7 +1412,7 @@ function App() {
                                   <p className="text-xs font-bold text-gray-900">
                                     #{idx + 1} - {dueDate.toLocaleDateString('bn-BD')}
                                   </p>
-                                  <p className="text-xs text-gray-600 mt-1">৳{money(loan.monthlyKisti)}</p>
+                                  <p className="text-xs text-gray-600 mt-1">৳{money(installmentAmount(loan, idx))}</p>
                                 </div>
 
                                 {/* Right: Toggle Button */}
@@ -1503,7 +1565,13 @@ function App() {
                 {members.map((member) => {
                   const memberTransactions = filteredTransactions.filter(t => t.memberId === member.id);
                   const totalPaid = memberTransactions.reduce((sum, t) => sum + t.amount, 0);
-                  const expectedAmount = monthlyContribution * (selectedYear !== 'সব' && selectedMonth !== 'সব' ? 1 : memberTransactions.length);
+                  const timeFiltered = selectedTime !== 'সব';
+                  const expectedAmount = monthlyContribution * dueMonths.length;
+                  // প্রতি মাসের বাকি আলাদা ধরা হয়; এক মাসের বেশি জমা অন্য মাসের ঘাটতি পূরণ করে না
+                  const dueAmount = round2(dueMonths.reduce((sum, ym) => {
+                    const paidThatMonth = contributions.filter(c => c.memberId === member.id && c.month === ym).reduce((a, c) => a + c.amount, 0);
+                    return sum + Math.max(monthlyContribution - paidThatMonth, 0);
+                  }, 0));
 
                   return (
                     <div key={member.id} className="bg-white rounded-xl border border-gray-200 p-3 md:p-6 hover:shadow-lg transition">
@@ -1526,12 +1594,12 @@ function App() {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-600">প্রত্যাশিত:</span>
-                          <span className="font-bold text-gray-900">৳{money(expectedAmount)}</span>
+                          <span className="font-bold text-gray-900">{timeFiltered ? '—' : '৳' + money(expectedAmount)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-600">বাকি:</span>
-                          <span className={`font-bold ${totalPaid >= expectedAmount ? 'text-green-600' : 'text-red-600'}`}>
-                            ৳{money(Math.max(expectedAmount - totalPaid, 0))}
+                          <span className={`font-bold ${timeFiltered ? 'text-gray-500' : dueAmount <= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {timeFiltered ? '—' : '৳' + money(dueAmount)}
                           </span>
                         </div>
                       </div>
@@ -1602,14 +1670,19 @@ function App() {
                     <input
                       type="number" step="0.01"
                       value={tempContribution}
-                      onChange={(e) => setTempContribution(parseFloat(e.target.value) || 1000)}
+                      onChange={(e) => setTempContribution(e.target.value)}
                       className="px-3 md:px-6 py-2 md:py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg font-semibold w-28 md:w-32"
                     />
                     <span className="text-gray-700 font-medium">টাকা</span>
                     <button
                       onClick={() => {
-                        setMonthlyContribution(tempContribution);
-                        saveSetting('monthly_contribution', tempContribution);
+                        const v = parseFloat(tempContribution);
+                        if (!validAmount(v)) {
+                          alert('মাসিক জমার পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
+                          return;
+                        }
+                        setMonthlyContribution(v);
+                        saveSetting('monthly_contribution', v);
                         setSavedContribution(true);
                         setTimeout(() => setSavedContribution(false), 2000);
                       }}
@@ -1672,8 +1745,15 @@ function App() {
                     />
                     <button
                       onClick={() => {
-                        setLoanInterestRates(tempLoanInterestRates);
-                        saveSetting('loan_interest_rates', tempLoanInterestRates);
+                        const list = parseList(tempLoanInterestRates, { min: 0, max: 100 });
+                        if (!list.length || list.length !== listTokenCount(tempLoanInterestRates)) {
+                          alert('সুদের হার ০ থেকে ১০০-র মধ্যে সংখ্যা হতে হবে, কমা দিয়ে আলাদা করুন। যেমন: 5,7.5,10');
+                          return;
+                        }
+                        const clean = [...new Set(list)].join(',');
+                        setLoanInterestRates(clean);
+                        setTempLoanInterestRates(clean);
+                        saveSetting('loan_interest_rates', clean);
                         setSavedInterestRates(true);
                         setTimeout(() => setSavedInterestRates(false), 2000);
                       }}
@@ -1703,8 +1783,15 @@ function App() {
                     />
                     <button
                       onClick={() => {
-                        setLoanTerms(tempLoanTerms);
-                        saveSetting('loan_terms', tempLoanTerms);
+                        const list = parseList(tempLoanTerms, { integer: true, min: 1, max: 120 });
+                        if (!list.length || list.length !== listTokenCount(tempLoanTerms)) {
+                          alert('মেয়াদ ১ থেকে ১২০ মাসের মধ্যে পূর্ণ সংখ্যা হতে হবে, কমা দিয়ে আলাদা করুন। যেমন: 3,6,12');
+                          return;
+                        }
+                        const clean = [...new Set(list)].join(',');
+                        setLoanTerms(clean);
+                        setTempLoanTerms(clean);
+                        saveSetting('loan_terms', clean);
                         setSavedTerms(true);
                         setTimeout(() => setSavedTerms(false), 2000);
                       }}
@@ -1952,7 +2039,7 @@ function App() {
 
                 <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-200 p-2.5 md:p-6">
                   <p className="text-[11px] md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">এই মাসের খরচ</p>
-                  <p className="text-sm md:text-2xl font-bold text-blue-600">৳{money(expenses.filter(e=>e.date.startsWith(new Date().toISOString().split('-').slice(0,2).join('-'))).reduce((s,e)=>s+e.amount,0))}</p>
+                  <p className="text-sm md:text-2xl font-bold text-blue-600">৳{money(expenses.filter(e=>e.date.startsWith(currentMonth)).reduce((s,e)=>s+e.amount,0))}</p>
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">চলমান মাস</p>
                 </div>
 
