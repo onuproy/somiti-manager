@@ -82,6 +82,8 @@ const rowToLoan = (r) => ({
   paidInstallments: r.paid_installments,
   totalInstallments: r.total_installments,
   createdDate: r.created_date,
+  payoffDate: r.payoff_date,
+  payoffAfter: r.payoff_after,
 });
 
 const PDF_FONT = "'Noto Sans Bengali','Nirmala UI','Vrinda','Segoe UI',Arial,sans-serif";
@@ -271,6 +273,8 @@ function App() {
   const [showContributionHistory, setShowContributionHistory] = useState(null);
   const [contributionForm, setContributionForm] = useState({ month: dhakaNow().date.slice(0, 7), amount: 1000, date: dhakaNow().date });
   const [savingContribution, setSavingContribution] = useState(false);
+  const [payoffDates, setPayoffDates] = useState({});
+  const [savingPayoff, setSavingPayoff] = useState(false);
 
   // Load everything from Supabase once signed in
   useEffect(() => {
@@ -450,6 +454,34 @@ function App() {
     setLoanRows(loanRows.map(l => (l.id === loan.id ? { ...l, paidInstallments: paid, status } : l)));
   };
 
+  // সম্পূর্ণ পরিশোধ: কয়েকটি কিস্তির পর বাকি সব টাকা একসাথে শোধ; লোন বন্ধ ও লক হয়, তারিখ সংরক্ষিত থাকে
+  const payoffLoan = async (loan) => {
+    if (loan.status === 'completed' || savingPayoff) return;
+    const today = dhakaNow().date;
+    const date = payoffDates[loan.id] || today;
+    if (date > today) {
+      alert('পরিশোধের তারিখ আজকের পরের হতে পারবে না');
+      return;
+    }
+    if (date < String(loan.createdDate).slice(0, 10)) {
+      alert('পরিশোধের তারিখ লোন নেওয়ার তারিখের আগে হতে পারবে না');
+      return;
+    }
+    const rest = loanOutstanding(loan);
+    if (!window.confirm(loan.member + '-এর ' + loan.paidInstallments + 'টি কিস্তির পর বাকি ৳' + money(rest) + ' একসাথে পরিশোধ করে লোনটি সম্পূর্ণ বন্ধ করবেন? পরিশোধের তারিখ: ' + new Date(date).toLocaleDateString('bn-BD') + '। এরপর আর বদলানো যাবে না, সদস্য নতুন লোন নিতে পারবেন।')) return;
+    setSavingPayoff(true);
+    const { error } = await supabase
+      .from('loans')
+      .update({ paid_installments: loan.totalInstallments, status: 'completed', payoff_date: date, payoff_after: loan.paidInstallments })
+      .eq('id', loan.id);
+    setSavingPayoff(false);
+    if (error) {
+      alert('সম্পূর্ণ পরিশোধ রেকর্ড করা যায়নি: ' + error.message);
+      return;
+    }
+    setLoanRows(prev => prev.map(l => (l.id === loan.id ? { ...l, paidInstallments: loan.totalInstallments, status: 'completed', payoffDate: date, payoffAfter: loan.paidInstallments } : l)));
+  };
+
   const resetEverything = async () => {
     setResetting(true);
     for (const table of ['contributions', 'loans', 'expenses', 'members']) {
@@ -620,6 +652,17 @@ function App() {
   const loanRepaid = round2(loans.reduce((s, l) => s + loanRepaidAmount(l), 0));
   const loanDisbursed = loans.reduce((s, l) => s + l.principal, 0);
   const cashBalance = round2(totalContributions + loanRepaid - loanDisbursed - totalExpenses);
+
+  // আগামী মাসের সম্ভাব্য সংগ্রহ: প্রতিটি সক্রিয় লোনের পরের কিস্তি + সবার মাসিক চাঁদা
+  const nextMonthYm = (() => {
+    const [y, m] = currentMonth.split('-').map(Number);
+    return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0');
+  })();
+  const nextInstallments = round2(activeLoanList.reduce((s, l) => s + installmentAmount(l, l.paidInstallments), 0));
+  const nextContribDue = !monthlyStart || nextMonthYm >= monthlyStart ? round2(monthlyContribution * members.length) : 0;
+  const nextTotal = round2(nextInstallments + nextContribDue);
+  const lendable = Math.floor(nextTotal / 100) * 100;
+  const leftover = round2(nextTotal - lendable);
 
   const kpis = [
     { label: 'মোট সংগ্রহ', value: totalContributions, sub: `${contributions.length}টি জমার রেকর্ড`, icon: '💰', gradient: 'from-blue-500 to-blue-600' },
@@ -915,6 +958,35 @@ function App() {
                   <p className="text-orange-900 font-semibold text-xs md:text-sm uppercase">ঋণগ্রস্ত সদস্য</p>
                   <p className="text-2xl md:text-4xl font-black text-orange-600 mt-1 md:mt-2">{new Set(activeLoanList.map(l => l.memberId)).size}<span className="text-sm md:text-lg font-semibold text-orange-700"> জন</span></p>
                   <p className="text-xs text-orange-800 mt-1">{activeLoanList.length}টি সক্রিয় লোন</p>
+                </div>
+              </div>
+
+              {/* Next month forecast */}
+              <div className="bg-white rounded-xl border border-teal-200 p-3 md:p-6 shadow-sm">
+                <h3 className="text-sm md:text-lg font-bold text-gray-900 mb-2 md:mb-4">📅 আগামী মাসের সম্ভাব্য সংগ্রহ ({monthYearLabel(nextMonthYm)})</h3>
+                <div className="grid grid-cols-3 gap-2 md:gap-4">
+                  <div className="rounded-lg bg-blue-50 border border-blue-100 p-2 md:p-3">
+                    <p className="text-xs text-gray-700">লোনের কিস্তি</p>
+                    <p className="text-sm md:text-2xl font-bold text-blue-700">৳{money(nextInstallments)}</p>
+                    <p className="text-xs text-gray-600">{activeLoanList.length}টি সক্রিয় লোন</p>
+                  </div>
+                  <div className="rounded-lg bg-purple-50 border border-purple-100 p-2 md:p-3">
+                    <p className="text-xs text-gray-700">মাসিক চাঁদা</p>
+                    <p className="text-sm md:text-2xl font-bold text-purple-700">৳{money(nextContribDue)}</p>
+                    <p className="text-xs text-gray-600">{nextContribDue > 0 ? members.length + ' জন × ৳' + money(monthlyContribution) : 'তখনো শুরু হবে না'}</p>
+                  </div>
+                  <div className="rounded-lg bg-teal-50 border border-teal-100 p-2 md:p-3">
+                    <p className="text-xs text-gray-700">মোট সংগ্রহ</p>
+                    <p className="text-sm md:text-2xl font-bold text-teal-700">৳{money(nextTotal)}</p>
+                    <p className="text-xs text-gray-600">কিস্তি + চাঁদা</p>
+                  </div>
+                </div>
+                <div className="mt-2 md:mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-green-50 border border-green-200 p-3">
+                  <div>
+                    <p className="text-xs md:text-sm text-green-900 font-semibold">নতুন লোন দেওয়া যাবে (১০০ টাকার গুণিতকে)</p>
+                    <p className="text-xl md:text-3xl font-black text-green-700">৳{money(lendable)}</p>
+                  </div>
+                  <p className="text-xs md:text-sm text-gray-700">এক্সট্রা থাকবে: <span className="font-bold">৳{money(leftover)}</span></p>
                 </div>
               </div>
 
@@ -1385,9 +1457,47 @@ function App() {
                           </div>
                         </div>
 
+                        {loan.status !== 'completed' && (
+                          <div className="mb-4 p-3 rounded-lg border border-teal-200 bg-teal-50">
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-gray-900">💰 সম্পূর্ণ লোন পরিশোধ</p>
+                                <p className="text-xs text-gray-700 mt-0.5">{loan.paidInstallments}টি কিস্তির পর বাকি ৳{money(loanOutstanding(loan))} একসাথে শোধ</p>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="date"
+                                  value={payoffDates[loan.id] || dhakaNow().date}
+                                  min={String(loan.createdDate).slice(0, 10)}
+                                  max={dhakaNow().date}
+                                  onChange={(e) => setPayoffDates({ ...payoffDates, [loan.id]: e.target.value })}
+                                  aria-label="পরিশোধের তারিখ"
+                                  className="h-9 px-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
+                                />
+                                <button
+                                  onClick={() => payoffLoan(loan)}
+                                  disabled={savingPayoff}
+                                  aria-label="সম্পূর্ণ লোন পরিশোধ করুন"
+                                  title="চাপলে বাকি সব টাকা একসাথে পরিশোধ হবে"
+                                  className={`relative inline-flex h-7 w-14 items-center rounded-full bg-orange-400 flex-shrink-0 ${savingPayoff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                >
+                                  <span className="inline-block h-5 w-5 transform rounded-full bg-white translate-x-1" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
                         {/* Installments List - Table format */}
                         {loan.status === 'completed' ? (
-                          <p className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-3">🔒 লোন সম্পূর্ণ পরিশোধিত। এটি লক করা আছে, আর বদলানো যাবে না।</p>
+                          <p className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-3">
+                            🔒 লোন সম্পূর্ণ পরিশোধিত। এটি লক করা আছে, আর বদলানো যাবে না।
+                            {loan.payoffDate && (
+                              <span className="block mt-1 font-normal">
+                                {new Date(loan.payoffDate).toLocaleDateString('bn-BD')} তারিখে {loan.payoffAfter}টি কিস্তির পর বাকি ৳{money(round2(loan.totalAmount - (loan.payoffAfter || 0) * loan.monthlyKisti))} একসাথে পরিশোধ করা হয়েছে।
+                              </span>
+                            )}
+                          </p>
                         ) : (
                           <p className="text-xs font-bold text-gray-900 mb-3">কিস্তি সূচি (ক্রমানুসারে টগল করে পরিশোধ চিহ্নিত করুন):</p>
                         )}
@@ -1395,6 +1505,7 @@ function App() {
                           {Array.from({ length: loan.totalInstallments }).map((_, idx) => {
                             const dueDate = dueDateFor(loan.createdDate, idx + 1);
                             const isPaid = idx < loan.paidInstallments;
+                            const viaPayoff = loan.payoffAfter != null && idx >= loan.payoffAfter;
                             const locked = loan.status === 'completed';
                             const canToggle = !locked && (idx === loan.paidInstallments || idx === loan.paidInstallments - 1);
 
@@ -1408,11 +1519,11 @@ function App() {
                                 } transition`}
                               >
                                 {/* Left: Installment Details */}
-                                <div className="flex-1">
+                                <div className="flex-1 min-w-0">
                                   <p className="text-xs font-bold text-gray-900">
                                     #{idx + 1} - {dueDate.toLocaleDateString('bn-BD')}
                                   </p>
-                                  <p className="text-xs text-gray-600 mt-1">৳{money(installmentAmount(loan, idx))}</p>
+                                  <p className="text-xs text-gray-600 mt-1">{viaPayoff ? 'সম্পূর্ণ পরিশোধের সাথে শোধ' : '৳' + money(installmentAmount(loan, idx))}</p>
                                 </div>
 
                                 {/* Right: Toggle Button */}
@@ -1420,7 +1531,7 @@ function App() {
                                   onClick={() => canToggle && changeInstallments(loan, isPaid ? -1 : 1)}
                                   disabled={!canToggle}
                                   title={locked ? 'লোন পরিশোধিত, লক করা' : (canToggle ? '' : 'কিস্তি ক্রমানুসারে পরিশোধ করুন')}
-                                  className={`ml-4 relative inline-flex h-7 w-14 items-center rounded-full transition flex-shrink-0 ${
+                                  className={`ml-2 relative inline-flex h-7 w-14 items-center rounded-full transition flex-shrink-0 ${
                                     isPaid ? 'bg-green-500' : 'bg-orange-400'
                                   } ${canToggle ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
                                 >
