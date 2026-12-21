@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import { createClient } from '@supabase/supabase-js';
 import './App.css';
 
@@ -19,6 +17,18 @@ const money = (n) => {
   return Number.isInteger(r) ? r.toLocaleString() : r.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 const taka = (n) => '৳' + money(n);
+// Supabase একবারে সর্বোচ্চ ১০০০ সারি দেয়; বেশি হলে পাতা ধরে সব আনা হয়
+const fetchAll = async (client, table, cols = '*') => {
+  const PAGE = 1000;
+  let all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await client.from(table).select(cols).order('id').range(from, from + PAGE - 1);
+    if (error) return { data: null, error };
+    all = all.concat(data);
+    if (data.length < PAGE) break;
+  }
+  return { data: all, error: null };
+};
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const MAX_AMOUNT = 1000000000;
 const IDLE_LIMIT_MIN = 30; // কোনো কাজ না করলে এত মিনিট পর স্বয়ংক্রিয় লগআউট
@@ -173,6 +183,7 @@ const exportPdf = async (filename, title, bodyHtml) => {
   document.body.appendChild(el);
   try {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
     const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff' });
     const img = canvas.toDataURL('image/jpeg', 0.95);
     const pdf = new jsPDF('p', 'mm', 'a4');
@@ -210,6 +221,8 @@ function App() {
   // কোন সমিতির অ্যাকাউন্ট: { somitiId, name, status, isSuper } অথবা { none: true }
   const [access, setAccess] = useState(null);
   const [accessLoaded, setAccessLoaded] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [toast, setToast] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -355,6 +368,8 @@ function App() {
       return;
     }
     const load = async () => {
+      setDataLoading(true);
+      try {
       const acc = await supabase.rpc('my_access');
       if (acc.error) {
         alert('অ্যাকাউন্টের তথ্য লোড করা যায়নি: ' + acc.error.message);
@@ -370,10 +385,10 @@ function App() {
       setAccessLoaded(true);
       if (a.somiti_status !== 'active') return;
       const [m, c, e, l, st] = await Promise.all([
-        supabase.from('members').select('id, name, mobile, status').order('id'),
-        supabase.from('contributions').select('*').order('id'),
-        supabase.from('expenses').select('*').order('id'),
-        supabase.from('loans').select('*').order('id'),
+        fetchAll(supabase, 'members', 'id, name, mobile, status'),
+        fetchAll(supabase, 'contributions'),
+        fetchAll(supabase, 'expenses'),
+        fetchAll(supabase, 'loans'),
         supabase.from('app_settings').select('key, value'),
       ]);
       const failed = [m, c, e, l, st].find(r => r.error);
@@ -409,6 +424,9 @@ function App() {
         setLoanTerms(cfg.loan_terms);
         setTempLoanTerms(cfg.loan_terms);
       }
+      } finally {
+        setDataLoading(false);
+      }
     };
     load();
   }, [session]);
@@ -434,7 +452,9 @@ function App() {
 
   const saveSetting = async (key, value) => {
     const { error } = await supabase.from('app_settings').upsert({ somiti_id: access?.somitiId, key, value: String(value) }, { onConflict: 'somiti_id,key' });
-    if (error) alert('সেটিংস সংরক্ষণ করা যায়নি: ' + error.message);
+    if (error) { alert('সেটিংস সংরক্ষণ করা যায়নি: ' + error.message); return; }
+    setToast('✓ সেটিংস সংরক্ষিত হয়েছে');
+    setTimeout(() => setToast(''), 2500);
   };
 
   const addContributionImpl = async (memberId) => {
@@ -1216,6 +1236,17 @@ function App() {
     return <div className="min-h-screen flex items-center justify-center text-gray-600">লোড হচ্ছে...</div>;
   }
 
+  if (isLoggedIn && dataLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50" role="status" aria-live="polite">
+        <div className="text-center">
+          <div className="text-4xl mb-3">🏦</div>
+          <p className="text-sm text-gray-600">তথ্য লোড হচ্ছে…</p>
+        </div>
+      </div>
+    );
+  }
+
   if (isLoggedIn && access && (access.none || access.status !== 'active')) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -1576,6 +1607,8 @@ function App() {
                     <div className="mb-3">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <button
+                          role="switch"
+                          aria-checked={member.status === 'paid'}
                           onClick={() => toggleStatus(member.id)}
                           disabled={savingContribution || member.status !== 'pending'}
                           title={member.status === 'paid' ? 'এই মাসের জমা রেকর্ড হয়ে গেছে, লক করা' : member.status === 'notstarted' ? 'মাসিক জমা এখনো শুরু হয়নি' : 'চাপলে এই মাসের জমা রেকর্ড হবে'}
@@ -1977,6 +2010,8 @@ function App() {
                                   onClick={() => canToggle && changeInstallments(loan, isPaid ? -1 : 1)}
                                   disabled={!canToggle}
                                   title={toggleTitle}
+                                  role="switch"
+                                  aria-checked={isPaid}
                                   aria-label={'কিস্তি ' + (idx + 1) + ': ' + toggleTitle}
                                   className={`ml-2 relative inline-flex h-7 w-14 items-center rounded-full transition flex-shrink-0 ${
                                     isPaid ? 'bg-green-500' : 'bg-orange-400'
@@ -2938,6 +2973,9 @@ function App() {
           )}
 
           {/* Logout Confirmation Modal */}
+          {toast && (
+            <div role="status" aria-live="polite" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-teal-700 text-white text-sm px-4 py-2 rounded-lg shadow-lg">{toast}</div>
+          )}
           {showLogoutConfirm && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
               <div role="dialog" aria-modal="true" aria-labelledby="logout-title" tabIndex={-1} className="bg-white rounded-2xl border-2 border-teal-200 p-6 md:p-8 w-full max-w-sm mx-4 shadow-2xl outline-none">
