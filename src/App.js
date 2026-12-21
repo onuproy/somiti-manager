@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { createClient } from '@supabase/supabase-js';
@@ -75,7 +75,34 @@ const NavIcon = ({ id, className = 'w-[18px] h-[18px]' }) => (
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('bn-BD', { month: 'long' }));
 
 const rowToContribution = (r) => ({ id: r.id, memberId: r.member_id, month: r.month, amount: Number(r.amount), date: r.date, time: r.paid_time, status: r.status });
-const rowToExpense = (r) => ({ id: r.id, description: r.description, amount: Number(r.amount), date: r.date, category: r.category });
+const rowToExpense = (r) => ({ id: r.id, description: r.description, amount: Number(r.amount), date: r.date, category: r.category, createdAt: r.created_at, cancelledAt: r.cancelled_at, cancelReason: r.cancel_reason });
+const CHART_TEAL = '#0f766e';
+const CHART_AMBER = '#d97706';
+const axisTick = { fontSize: 11, fill: '#6b7280' };
+const compact = (v) => Number(v).toLocaleString('en-US');
+const ChartTip = ({ active, payload, label }) => {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div className="rounded-xl bg-white/95 backdrop-blur border border-gray-200 shadow-lg px-3 py-2 text-xs">
+      <p className="font-bold text-gray-900 mb-1">{label}</p>
+      {payload.map((p) => (
+        <p key={p.dataKey} className="flex items-center gap-2 text-gray-700">
+          <span className="inline-block w-2 h-2 rounded-full" style={{ background: p.color || p.stroke || p.fill }} />
+          {p.name}: <span className="font-semibold text-gray-900">{taka(p.value)}</span>
+        </p>
+      ))}
+    </div>
+  );
+};
+const LegendDots = ({ items }) => (
+  <div className="flex items-center justify-center gap-4 mt-2 text-xs text-gray-700">
+    {items.map(([c, l]) => (
+      <span key={l} className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: c }} />{l}</span>
+    ))}
+  </div>
+);
+const DELETE_MINUTES = 10; // নতুন খরচ ভুল হলে এই সময়ের মধ্যে মোছা যায়
+const canDeleteExpense = (e) => !e.cancelledAt && !!e.createdAt && Date.now() - new Date(e.createdAt).getTime() <= DELETE_MINUTES * 60000;
 const rowToLoan = (r) => ({
   id: r.id,
   memberId: r.member_id,
@@ -270,7 +297,13 @@ function App() {
   const [loanView, setLoanView] = useState('active'); // 'active' | 'completed' | 'history'
 
   // Expenses State
-  const [expenses, setExpenses] = useState([]);
+  const [allExpenses, setExpenses] = useState([]);
+  const expenses = allExpenses.filter(e => !e.cancelledAt); // হিসাবে শুধু সক্রিয় খরচ ধরা হয়
+  const cancelledExpenses = allExpenses.filter(e => e.cancelledAt);
+  const [expenseView, setExpenseView] = useState('active');
+  const [editingExpenseId, setEditingExpenseId] = useState(null);
+  const [cancelingId, setCancelingId] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'অন্যান্য', date: dhakaNow().date });
   const [showExpenseForm, setShowExpenseForm] = useState(false);
 
@@ -453,6 +486,19 @@ function App() {
       alert('খরচের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
       return;
     }
+    if (editingExpenseId) {
+      const patch = { description: expenseForm.description.trim(), amount, date: expenseForm.date, category: expenseForm.category };
+      const { error: upErr } = await supabase.from('expenses').update(patch).eq('id', editingExpenseId).is('cancelled_at', null);
+      if (upErr) {
+        alert('খরচ সংশোধন করা যায়নি: ' + upErr.message);
+        return;
+      }
+      setExpenses(prev => prev.map(e => (e.id === editingExpenseId ? { ...e, ...patch } : e)));
+      setEditingExpenseId(null);
+      setExpenseForm({ description: '', amount: '', category: 'অন্যান্য', date: dhakaNow().date });
+      setShowExpenseForm(false);
+      return;
+    }
     const { data, error } = await supabase
       .from('expenses')
       .insert({ description: expenseForm.description.trim(), amount, date: expenseForm.date, category: expenseForm.category })
@@ -467,7 +513,37 @@ function App() {
     setShowExpenseForm(false);
   };
 
+  const startEditExpense = (e) => {
+    setEditingExpenseId(e.id);
+    setExpenseForm({ description: e.description, amount: String(e.amount), category: e.category, date: e.date });
+    setShowExpenseForm(true);
+    setCancelingId(null);
+  };
+
+  const cancelExpenseImpl = async (id) => {
+    const reason = cancelReason.trim().replace(/\s+/g, ' ');
+    if (reason.length < 5) {
+      alert('বাতিলের যৌক্তিক কারণ লিখুন (কমপক্ষে ৫ অক্ষর)');
+      return;
+    }
+    const cancelledAt = new Date().toISOString();
+    const { error } = await supabase.from('expenses').update({ cancelled_at: cancelledAt, cancel_reason: reason }).eq('id', id).is('cancelled_at', null);
+    if (error) {
+      alert('খরচ বাতিল করা যায়নি: ' + error.message);
+      return;
+    }
+    setExpenses(prev => prev.map(e => (e.id === id ? { ...e, cancelledAt, cancelReason: reason } : e)));
+    setCancelingId(null);
+    setCancelReason('');
+  };
+
   const deleteExpenseImpl = async (id) => {
+    const target = allExpenses.find(e => e.id === id);
+    if (!target || !canDeleteExpense(target)) {
+      alert('খরচ যোগ করার ' + DELETE_MINUTES + ' মিনিট পার হয়ে গেছে। এখন মোছা যাবে না — কারণ লিখে বাতিল করুন।');
+      return;
+    }
+    if (!window.confirm('এই খরচটি মুছে ফেলবেন? (শুধু এখনকার ' + DELETE_MINUTES + ' মিনিটের মধ্যে মোছা যায়)')) return;
     const { error } = await supabase.from('expenses').delete().eq('id', id);
     if (error) {
       alert('খরচ মুছে ফেলা যায়নি: ' + error.message);
@@ -532,10 +608,61 @@ function App() {
   const toggleStatus = (id) => once('contribution', () => toggleStatusImpl(id));
   const addExpense = () => once('expense', addExpenseImpl);
   const deleteExpense = (id) => once('expense-del-' + id, () => deleteExpenseImpl(id));
+  const cancelExpense = (id) => once('expense-cancel-' + id, () => cancelExpenseImpl(id));
   const changeInstallments = (loan, delta) => once('installment', () => changeInstallmentsImpl(loan, delta));
   const payoffLoan = (loan) => once('payoff', () => payoffLoanImpl(loan));
   const addMember = () => once('member', addMemberImpl);
   const createLoan = () => once('loan', createLoanImpl);
+
+  const [importingDemo, setImportingDemo] = useState(false);
+  const noData = members.length === 0 && contributions.length === 0 && allExpenses.length === 0 && loanRows.length === 0;
+  const importDemoImpl = async () => {
+    if (!noData) {
+      alert('ডেমো তথ্য শুধু খালি সিস্টেমে আনা যায়। আগে "সব তথ্য মুছে ফেলুন" করুন।');
+      return;
+    }
+    if (!window.confirm('ডেমো তথ্য (১০ জন সদস্য, গত ৩ মাসের জমা, ২টি লোন ও ২টি খরচ) আনবেন?')) return;
+    setImportingDemo(true);
+    try {
+      const today = dhakaNow().date;
+      const [ty, tm] = today.split('-').map(Number);
+      const ym = (back) => { const d = new Date(ty, tm - 1 - back, 1); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+      const names = ['রুবিন আহমেদ', 'করিম খান', 'ফাতিমা আব্বার', 'সালমা বেগম', 'রহিম উদ্দিন', 'নাজমা খাতুন', 'জাহিদ হাসান', 'মিনা আক্তার', 'সুমন দাস', 'তানিয়া ইসলাম'];
+      const mres = await supabase.from('members').insert(names.map((n, i) => ({ name: n, mobile: '0171234567' + i, status: 'pending' }))).select('id, name, mobile, status');
+      if (mres.error) throw mres.error;
+      const mem = mres.data;
+      const contribRows = [];
+      [3, 2, 1].forEach((back) => mem.forEach((m) => contribRows.push({ member_id: m.id, month: ym(back), amount: monthlyContribution, date: ym(back) + '-10', paid_time: '10:00:00', status: 'paid' })));
+      const cres = await supabase.from('contributions').insert(contribRows).select();
+      if (cres.error) throw cres.error;
+      const eres = await supabase.from('expenses').insert([
+        { description: 'অফিস ভাড়া', amount: 2000, date: ym(2) + '-15', category: 'ভাড়া' },
+        { description: 'বিদ্যুৎ বিল', amount: 800, date: ym(1) + '-12', category: 'ইউটিলিটি' },
+      ]).select();
+      if (eres.error) throw eres.error;
+      const mkLoan = (m, principal, rate, term, paid, created) => {
+        const interest = round2(principal * rate / 100);
+        const total = round2(principal + interest);
+        return { member_id: m.id, principal, interest: rate, term, total_amount: total, monthly_kisti: round2(total / term), status: 'active', paid_installments: paid, total_installments: term, created_date: created };
+      };
+      const loanOut = [];
+      for (const row of [mkLoan(mem[0], 15000, 10, 5, 2, ym(3) + '-12'), mkLoan(mem[1], 10000, 8, 4, 1, ym(2) + '-02')]) {
+        const lres = await supabase.from('loans').insert(row).select().single();
+        if (lres.error) throw lres.error;
+        loanOut.push(rowToLoan(lres.data));
+      }
+      setMembers(mem);
+      setContributions(cres.data.map(rowToContribution));
+      setExpenses(eres.data.map(rowToExpense));
+      setLoanRows(loanOut);
+      alert('ডেমো তথ্য আনা হয়েছে।');
+    } catch (err) {
+      alert('ডেমো তথ্য আনা যায়নি: ' + (err.message || err) + '\nআংশিক তথ্য থাকলে "সব তথ্য মুছে ফেলুন" করে আবার চেষ্টা করুন।');
+    } finally {
+      setImportingDemo(false);
+    }
+  };
+  const importDemo = () => once('demo', importDemoImpl);
 
   const resetEverything = async () => {
     setResetting(true);
@@ -1131,22 +1258,24 @@ function App() {
                   {chartData.length === 0 ? (
                     <p className="text-sm text-gray-500 py-16 text-center">এখনো কোনো তথ্য নেই</p>
                   ) : (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <LineChart data={chartData}>
+                  <>
+                  <ResponsiveContainer width="100%" height={210}>
+                    <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                       <defs>
                         <linearGradient id="colorCollection" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                          <stop offset="0%" stopColor={CHART_TEAL} stopOpacity={0.35} />
+                          <stop offset="100%" stopColor={CHART_TEAL} stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="month" stroke="#6b7280" tick={{ fontSize: 12 }} padding={{ left: 40, right: 40 }} />
-                      <YAxis stroke="#6b7280" tick={{ fontSize: 12 }} width={60} tickFormatter={(v) => Number(v).toLocaleString()} />
-                      <Tooltip formatter={(v) => taka(v)} contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
-                      <Legend />
-                      <Line type="monotone" dataKey="collection" name="সংগ্রহ" stroke="#4f46e5" strokeWidth={3} dot={{ fill: '#4f46e5', r: 5 }} />
-                    </LineChart>
+                      <CartesianGrid strokeDasharray="3 4" stroke="#e5e7eb" vertical={false} />
+                      <XAxis dataKey="month" axisLine={false} tickLine={false} tick={axisTick} padding={{ left: 24, right: 24 }} />
+                      <YAxis axisLine={false} tickLine={false} tick={axisTick} width={58} tickFormatter={compact} />
+                      <Tooltip content={<ChartTip />} cursor={{ stroke: CHART_TEAL, strokeOpacity: 0.25, strokeWidth: 1 }} />
+                      <Area type="monotone" dataKey="collection" name="সংগ্রহ" stroke={CHART_TEAL} strokeWidth={2.5} fill="url(#colorCollection)" dot={{ r: 3.5, fill: '#fff', stroke: CHART_TEAL, strokeWidth: 2 }} activeDot={{ r: 5, fill: CHART_TEAL, stroke: '#fff', strokeWidth: 2 }} />
+                    </AreaChart>
                   </ResponsiveContainer>
+                  <LegendDots items={[[CHART_TEAL, 'সংগ্রহ']]} />
+                  </>
                   )}
                 </div>
 
@@ -1155,17 +1284,19 @@ function App() {
                   {chartData.length === 0 ? (
                     <p className="text-sm text-gray-500 py-16 text-center">এখনো কোনো তথ্য নেই</p>
                   ) : (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <BarChart data={chartData}>
-                      <CartesianGrid strokeDasharray="0" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="month" stroke="#6b7280" tick={{ fontSize: 12 }} />
-                      <YAxis stroke="#6b7280" tick={{ fontSize: 12 }} width={60} tickFormatter={(v) => Number(v).toLocaleString()} />
-                      <Tooltip formatter={(v) => taka(v)} contentStyle={{ background: '#fff', border: '1px solid #ccc', borderRadius: '8px' }} />
-                      <Legend />
-                      <Bar dataKey="collection" name="সংগ্রহ" fill="#4f46e5" radius={[8, 8, 0, 0]} />
-                      <Bar dataKey="expense" name="খরচ" fill="#d97706" radius={[8, 8, 0, 0]} />
+                  <>
+                  <ResponsiveContainer width="100%" height={210}>
+                    <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={4} barCategoryGap="30%">
+                      <CartesianGrid strokeDasharray="3 4" stroke="#e5e7eb" vertical={false} />
+                      <XAxis dataKey="month" axisLine={false} tickLine={false} tick={axisTick} />
+                      <YAxis axisLine={false} tickLine={false} tick={axisTick} width={58} tickFormatter={compact} />
+                      <Tooltip content={<ChartTip />} cursor={{ fill: 'rgba(15,118,110,0.06)', radius: 8 }} />
+                      <Bar dataKey="collection" name="সংগ্রহ" fill={CHART_TEAL} radius={[6, 6, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="expense" name="খরচ" fill={CHART_AMBER} radius={[6, 6, 0, 0]} maxBarSize={28} />
                     </BarChart>
                   </ResponsiveContainer>
+                  <LegendDots items={[[CHART_TEAL, 'সংগ্রহ'], [CHART_AMBER, 'খরচ']]} />
+                  </>
                   )}
                 </div>
               </div>
@@ -2295,6 +2426,19 @@ function App() {
                   >
                     🧹 সব তথ্য মুছে ফেলুন
                   </button>
+
+                  <div className="mt-6 pt-6 border-t border-gray-200">
+                    <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">🎬 ডেমো তথ্য আনুন</h3>
+                    <p className="text-sm text-gray-600 mb-4">কোথায় কী দেখায় বোঝার জন্য নমুনা তথ্য (১০ জন সদস্য, গত ৩ মাসের জমা, ২টি লোন ও ২টি খরচ) যোগ করে। শুধু খালি সিস্টেমে আনা যায়, তাই আগে সব মুছে ফেলতে হবে।</p>
+                    <button
+                      onClick={importDemo}
+                      disabled={!noData || importingDemo}
+                      className="bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-4 py-2 rounded-lg font-medium text-sm hover:shadow-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {importingDemo ? 'আনা হচ্ছে...' : '🎬 ডেমো তথ্য ইম্পোর্ট করুন'}
+                    </button>
+                    {!noData && <p className="text-xs text-gray-600 mt-2">বর্তমানে তথ্য আছে, তাই বাটন বন্ধ। আগে "সব তথ্য মুছে ফেলুন" করুন।</p>}
+                  </div>
                 </div>
                 )}
               </div>
@@ -2307,7 +2451,7 @@ function App() {
 
               {/* Add Expense Button */}
               <button
-                onClick={() => setShowExpenseForm(!showExpenseForm)}
+                onClick={() => { setShowExpenseForm(!showExpenseForm); setEditingExpenseId(null); }}
                 className="mb-4 md:mb-6 bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-3 h-9 rounded-lg font-medium text-sm hover:shadow-lg transition"
               >
                 ➕ নতুন খরচ যোগ করুন
@@ -2316,7 +2460,7 @@ function App() {
               {/* Add Expense Form */}
               {showExpenseForm && (
                 <div className="bg-white rounded-xl border border-teal-200 p-3 md:p-6 mb-4 md:mb-8">
-                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-4">নতুন খরচ রেকর্ড</h3>
+                  <h3 className="text-base md:text-lg font-bold text-gray-900 mb-3 md:mb-4">{editingExpenseId ? 'খরচ সংশোধন' : 'নতুন খরচ রেকর্ড'}</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-4 mb-3 md:mb-4">
                     <input
                       type="text"
@@ -2360,10 +2504,10 @@ function App() {
                       ✓ সংরক্ষণ করুন
                     </button>
                     <button
-                      onClick={() => setShowExpenseForm(false)}
+                      onClick={() => { setShowExpenseForm(false); setEditingExpenseId(null); setExpenseForm({ description: '', amount: '', category: 'অন্যান্য', date: dhakaNow().date }); }}
                       className="whitespace-nowrap bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 px-4 h-9 rounded-lg text-sm font-medium transition"
                     >
-                      ✕ বাতিল করুন
+                      ✕ ফিরে যান
                     </button>
                   </div>
                 </div>
@@ -2391,6 +2535,40 @@ function App() {
               </div>
 
               {/* Expenses List */}
+              <div className="flex gap-2 mb-3">
+                {[['active', '📋 সক্রিয় (' + expenses.length + ')'], ['cancelled', '🚫 বাতিল (' + cancelledExpenses.length + ')']].map(([k, label]) => (
+                  <button key={k} role="tab" aria-selected={expenseView === k} onClick={() => setExpenseView(k)}
+                    className={'whitespace-nowrap h-9 px-3 rounded-lg text-sm font-semibold transition ' + (expenseView === k ? 'bg-teal-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {expenseView === 'cancelled' ? (
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                <div className="px-4 md:px-6 py-3 bg-gray-50 border-b border-gray-200">
+                  <h3 className="text-base md:text-lg font-bold text-gray-900">🚫 বাতিল খরচ</h3>
+                  <p className="text-xs text-gray-600">এই খরচগুলো হিসাবে (মোট খরচ ও ব্যালেন্সে) ধরা হয় না। কারণসহ রেকর্ড হিসেবে থাকে।</p>
+                </div>
+                <div className="divide-y divide-gray-200">
+                  {cancelledExpenses.length === 0 && <p className="px-4 py-6 text-center text-sm text-gray-600">কোনো বাতিল খরচ নেই</p>}
+                  {cancelledExpenses.map((e) => (
+                    <div key={e.id} className="px-4 md:px-6 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-medium text-gray-900 break-words [overflow-wrap:anywhere] line-through decoration-gray-500">{e.description}</p>
+                          <p className="text-xs text-gray-600">{e.category} · খরচের তারিখ {new Date(e.date).toLocaleDateString('bn-BD')}</p>
+                        </div>
+                        <p className="font-bold text-gray-600 line-through whitespace-nowrap">৳{money(e.amount)}</p>
+                      </div>
+                      <p className="mt-2 text-xs md:text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 break-words [overflow-wrap:anywhere]">
+                        <span className="font-semibold">বাতিলের কারণ:</span> {e.cancelReason}
+                        <span className="block text-gray-600 mt-1">বাতিলের সময়: {new Date(e.cancelledAt).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' })}</span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              ) : (
               <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div className="px-6 py-4 bg-gradient-to-r from-teal-50 to-cyan-50 border-b border-gray-200">
                   <h3 className="text-lg font-bold text-gray-900">📋 খরচের রেকর্ড</h3>
@@ -2409,26 +2587,72 @@ function App() {
                     </thead>
                     <tbody>
                       {expenses.map((expense, idx) => (
-                        <tr key={expense.id} className="border-b border-gray-200 hover:bg-gray-50 transition">
+                        <React.Fragment key={expense.id}>
+                        <tr className="border-b border-gray-200 hover:bg-gray-50 transition">
                           <td className="px-2 md:px-6 py-2 md:py-3 text-center text-gray-600">{(idx + 1).toLocaleString('bn-BD')}</td>
                           <td className="px-2 md:px-6 py-2 md:py-3 font-medium text-gray-900">{expense.description}<span className="md:hidden block text-[10px] font-normal text-gray-500">{expense.category}</span></td>
                           <td className="hidden md:table-cell px-2 md:px-6 py-2 md:py-3 text-gray-600"><span className="bg-gray-200 px-3 py-1 rounded-full text-xs font-semibold">{expense.category}</span></td>
                           <td className="px-2 md:px-6 py-2 md:py-3 text-gray-600 text-[11px] md:text-xs whitespace-nowrap">{new Date(expense.date).toLocaleDateString('bn-BD')}</td>
                           <td className="px-2 md:px-6 py-2 md:py-3 text-right font-bold text-gray-900">৳{money(expense.amount)}</td>
-                          <td className="px-2 md:px-6 py-2 md:py-3 text-center">
+                          <td className="px-2 md:px-6 py-2 md:py-3 text-center whitespace-nowrap">
                             <button
-                              onClick={() => deleteExpense(expense.id)}
-                              aria-label="মুছুন" className="text-teal-700 hover:text-teal-800 font-semibold transition px-2"
+                              onClick={() => startEditExpense(expense)}
+                              aria-label="সংশোধন" title="সংশোধন" className="text-teal-700 hover:text-teal-800 font-semibold transition px-1.5"
                             >
-                              ✕<span className="hidden md:inline"> মুছুন</span>
+                              ✏️<span className="hidden md:inline"> সংশোধন</span>
                             </button>
+                            {canDeleteExpense(expense) ? (
+                              <button
+                                onClick={() => deleteExpense(expense.id)}
+                                aria-label="মুছুন" title={'যোগ করার ' + DELETE_MINUTES + ' মিনিটের মধ্যে মোছা যায়'} className="text-teal-700 hover:text-teal-800 font-semibold transition px-1.5"
+                              >
+                                🗑<span className="hidden md:inline"> মুছুন</span>
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => { setCancelingId(cancelingId === expense.id ? null : expense.id); setCancelReason(''); }}
+                                aria-label="বাতিল" title="কারণ লিখে বাতিল করুন" className="text-gray-700 hover:text-gray-900 font-semibold transition px-1.5"
+                              >
+                                🚫<span className="hidden md:inline"> বাতিল</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
+                        {cancelingId === expense.id && (
+                          <tr className="bg-gray-50 border-b border-gray-200">
+                            <td colSpan={6} className="px-3 md:px-6 py-3">
+                              <p className="text-xs md:text-sm font-semibold text-gray-900 mb-2">বাতিলের যৌক্তিক কারণ লিখুন (সবাই দেখতে পাবে)</p>
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="text" maxLength={200} value={cancelReason}
+                                  onChange={(e) => setCancelReason(e.target.value)}
+                                  aria-label="বাতিলের কারণ" placeholder="যেমন: ভুল পরিমাণ লেখা হয়েছিল, সঠিক খরচ আলাদা যোগ করা হয়েছে"
+                                  className="flex-1 h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
+                                />
+                                <button
+                                  onClick={() => cancelExpense(expense.id)}
+                                  disabled={cancelReason.trim().length < 5}
+                                  className="whitespace-nowrap bg-gray-800 text-white px-4 h-9 rounded-lg text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  ✓ বাতিল নিশ্চিত করুন
+                                </button>
+                                <button
+                                  onClick={() => { setCancelingId(null); setCancelReason(''); }}
+                                  className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-700 px-4 h-9 rounded-lg text-sm font-medium"
+                                >
+                                  ✕ থাক
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>
                 </div>
               </div>
+              )}
             </div>
           )}
 
