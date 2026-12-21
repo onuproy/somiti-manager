@@ -1332,7 +1332,7 @@ function App() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <h1 className="text-[15px] md:text-xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent whitespace-nowrap truncate">সমিতি ম্যানেজার</h1>
+            <h1 className="text-[15px] md:text-xl font-bold bg-gradient-to-r from-teal-700 to-cyan-700 bg-clip-text text-transparent whitespace-nowrap truncate">সমিতি ম্যানেজার</h1>
             {access && access.name && <span className="hidden md:inline text-sm text-gray-700 font-medium truncate">· {access.name}</span>}
           </div>
           <div className="text-[11px] md:text-sm text-gray-600 font-medium whitespace-nowrap shrink-0 ml-2"><span className="hidden md:inline">📅 </span>{new Date().toLocaleDateString('bn-BD')}</div>
@@ -2072,13 +2072,13 @@ function App() {
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">{loans.filter(l => l.status === 'active').length} টি লোন</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border border-purple-200 p-3 md:p-6">
+                <div className="bg-gradient-to-br from-purple-50 to-violet-50 rounded-xl border border-purple-200 p-3 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">মোট সুদ আয়</p>
                   <p className="text-base md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => sum + (l.totalAmount - l.principal), 0))}</p>
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">সব লোন থেকে</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-xl border border-orange-200 p-3 md:p-6">
+                <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl border border-orange-200 p-3 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">সদস্য সংখ্যা</p>
                   <p className="text-base md:text-2xl font-bold text-orange-700">{members.length}</p>
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">মোট সক্রিয় সদস্য</p>
@@ -2160,7 +2160,7 @@ function App() {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-600">বাকি:</span>
-                          <span className={`font-bold ${timeFiltered ? 'text-gray-500' : dueAmount <= 0 ? 'text-green-700' : 'text-red-600'}`}>
+                          <span className={`font-bold ${timeFiltered ? 'text-gray-500' : dueAmount <= 0 ? 'text-green-700' : 'text-orange-700'}`}>
                             {timeFiltered ? '—' : '৳' + money(dueAmount)}
                           </span>
                         </div>
@@ -2774,7 +2774,7 @@ function App() {
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">চলমান মাস</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border border-purple-200 p-2.5 md:p-6">
+                <div className="bg-gradient-to-br from-purple-50 to-violet-50 rounded-xl border border-purple-200 p-2.5 md:p-6">
                   <p className="text-[11px] md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">গড় খরচ</p>
                   <p className="text-sm md:text-2xl font-bold text-purple-600">৳{expenses.length > 0 ? money(expenses.reduce((s,e)=>s+e.amount,0)/expenses.length) : 0}</p>
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">প্রতি রেকর্ড</p>
