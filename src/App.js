@@ -65,6 +65,7 @@ const NAV_ICONS = {
   loans: 'M3 6h18v12H3V6zm0 4h18M7 15h3',
   expenses: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   reports: 'M7 3h8l4 4v14H7V3zm8 0v4h4M10 12h6M10 16h6',
+  platform: 'M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6l8-3zm-3 9l2 2 4-4',
   settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zm7.400-3a7.400 7.400 0 00-.1-1.200l2-1.600-2-3.400-2.400 1a7.300 7.300 0 00-2-1.200L14.500 3h-4l-.4 2.600a7.300 7.300 0 00-2 1.200l-2.400-1-2 3.400 2 1.600a7.400 7.400 0 000 2.400l-2 1.600 2 3.400 2.400-1a7.300 7.300 0 002 1.200l.4 2.600h4l.4-2.600a7.300 7.300 0 002-1.200l2.400 1 2-3.400-2-1.600c.1-.4.100-.8.100-1.200z',
 };
 const NavIcon = ({ id, className = 'w-[18px] h-[18px]' }) => (
@@ -206,6 +207,9 @@ function App() {
   // Auth
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  // কোন সমিতির অ্যাকাউন্ট: { somitiId, name, status, isSuper } অথবা { none: true }
+  const [access, setAccess] = useState(null);
+  const [accessLoaded, setAccessLoaded] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -340,9 +344,31 @@ function App() {
       setContributions([]);
       setExpenses([]);
       setLoanRows([]);
+      setAccess(null);
+      setAccessLoaded(false);
+      setActiveTab('dashboard');
+      setMonthlyContribution(1000); setTempContribution(1000);
+      setMonthlyStart(''); setTempMonthlyStart('');
+      setMeetingDay(5); setTempMeetingDay(5);
+      setLoanInterestRates('5,8,10,12,15'); setTempLoanInterestRates('5,8,10,12,15');
+      setLoanTerms('3,6,8,12'); setTempLoanTerms('3,6,8,12');
       return;
     }
     const load = async () => {
+      const acc = await supabase.rpc('my_access');
+      if (acc.error) {
+        alert('অ্যাকাউন্টের তথ্য লোড করা যায়নি: ' + acc.error.message);
+        return;
+      }
+      const a = acc.data && acc.data[0];
+      if (!a) {
+        setAccess({ none: true });
+        setAccessLoaded(true);
+        return;
+      }
+      setAccess({ somitiId: a.somiti_id, name: a.somiti_name, status: a.somiti_status, isSuper: a.is_super });
+      setAccessLoaded(true);
+      if (a.somiti_status !== 'active') return;
       const [m, c, e, l, st] = await Promise.all([
         supabase.from('members').select('id, name, mobile, status').order('id'),
         supabase.from('contributions').select('*').order('id'),
@@ -407,7 +433,7 @@ function App() {
   );
 
   const saveSetting = async (key, value) => {
-    const { error } = await supabase.from('app_settings').upsert({ key, value: String(value) });
+    const { error } = await supabase.from('app_settings').upsert({ somiti_id: access?.somitiId, key, value: String(value) }, { onConflict: 'somiti_id,key' });
     if (error) alert('সেটিংস সংরক্ষণ করা যায়নি: ' + error.message);
   };
 
@@ -623,6 +649,7 @@ function App() {
     }
     if (!window.confirm('ডেমো তথ্য (১০ জন সদস্য, গত ৩ মাসের জমা, ২টি লোন ও ২টি খরচ) আনবেন?')) return;
     setImportingDemo(true);
+    const made = { members: [], contributions: [], expenses: [], loans: [] };
     try {
       const today = dhakaNow().date;
       const [ty, tm] = today.split('-').map(Number);
@@ -631,15 +658,18 @@ function App() {
       const mres = await supabase.from('members').insert(names.map((n, i) => ({ name: n, mobile: '0171234567' + i, status: 'pending' }))).select('id, name, mobile, status');
       if (mres.error) throw mres.error;
       const mem = mres.data;
+      made.members = mem.map(m => m.id);
       const contribRows = [];
-      [3, 2, 1].forEach((back) => mem.forEach((m) => contribRows.push({ member_id: m.id, month: ym(back), amount: monthlyContribution, date: ym(back) + '-10', paid_time: '10:00:00', status: 'paid' })));
+      [3, 2, 1].forEach((back) => mem.forEach((m) => contribRows.push({ member_id: m.id, month: ym(back), amount: 1000, date: ym(back) + '-10', paid_time: '10:00:00', status: 'paid' })));
       const cres = await supabase.from('contributions').insert(contribRows).select();
       if (cres.error) throw cres.error;
+      made.contributions = cres.data.map(c => c.id);
       const eres = await supabase.from('expenses').insert([
         { description: 'অফিস ভাড়া', amount: 2000, date: ym(2) + '-15', category: 'ভাড়া' },
         { description: 'বিদ্যুৎ বিল', amount: 800, date: ym(1) + '-12', category: 'ইউটিলিটি' },
       ]).select();
       if (eres.error) throw eres.error;
+      made.expenses = eres.data.map(x => x.id);
       const mkLoan = (m, principal, rate, term, paid, created) => {
         const interest = round2(principal * rate / 100);
         const total = round2(principal + interest);
@@ -650,6 +680,7 @@ function App() {
         const lres = await supabase.from('loans').insert(row).select().single();
         if (lres.error) throw lres.error;
         loanOut.push(rowToLoan(lres.data));
+        made.loans.push(lres.data.id);
       }
       setMembers(mem);
       setContributions(cres.data.map(rowToContribution));
@@ -657,7 +688,12 @@ function App() {
       setLoanRows(loanOut);
       alert('ডেমো তথ্য আনা হয়েছে।');
     } catch (err) {
-      alert('ডেমো তথ্য আনা যায়নি: ' + (err.message || err) + '\nআংশিক তথ্য থাকলে "সব তথ্য মুছে ফেলুন" করে আবার চেষ্টা করুন।');
+      // আংশিক তথ্য থাকলে ফিরিয়ে নেওয়া হয়
+      if (made.loans.length) await supabase.from('loans').delete().in('id', made.loans);
+      if (made.contributions.length) await supabase.from('contributions').delete().in('id', made.contributions);
+      if (made.expenses.length) await supabase.from('expenses').delete().in('id', made.expenses);
+      if (made.members.length) await supabase.from('members').delete().in('id', made.members);
+      alert('ডেমো তথ্য আনা যায়নি: ' + (err.message || err));
     } finally {
       setImportingDemo(false);
     }
@@ -753,6 +789,111 @@ function App() {
     }
   }, [showContributionHistory, showResetConfirm, showLogoutConfirm]);
 
+  // সুপার অ্যাডমিন সমিতি বন্ধ করলে চালু থাকা সেশনেও কিছুক্ষণের মধ্যে অ্যাক্সেস বন্ধ হয়
+  useEffect(() => {
+    if (!isLoggedIn || !access || access.none) return undefined;
+    const t = setInterval(async () => {
+      const r = await supabase.rpc('my_access');
+      const a = r.data && r.data[0];
+      if (a && a.somiti_status !== 'active') setAccess({ somitiId: a.somiti_id, name: a.somiti_name, status: a.somiti_status, isSuper: a.is_super });
+    }, 60000);
+    return () => clearInterval(t);
+  }, [isLoggedIn, access]);
+
+  // ---------- সুপার অ্যাডমিন ----------
+  const [platform, setPlatform] = useState([]);
+  const [platformBusy, setPlatformBusy] = useState(false);
+  const [newSomiti, setNewSomiti] = useState({ name: '', email: '', password: '' });
+  const [openSomitiId, setOpenSomitiId] = useState(null);
+  const [somitiUsers, setSomitiUsers] = useState({});
+  const [pwInputs, setPwInputs] = useState({});
+  const [addAdminForm, setAddAdminForm] = useState({ email: '', password: '' });
+
+  const loadPlatform = async () => {
+    const { data, error } = await supabase.rpc('platform_stats');
+    if (error) {
+      alert('সমিতির তালিকা লোড করা যায়নি: ' + error.message);
+      return;
+    }
+    setPlatform(data || []);
+  };
+  const loadSomitiUsers = async (id) => {
+    const { data, error } = await supabase.rpc('somiti_users', { p_somiti: id });
+    if (!error) setSomitiUsers(prev => ({ ...prev, [id]: data || [] }));
+  };
+  const invokeManage = async (body) => {
+    const { data, error } = await supabase.functions.invoke('manage-somiti', { body });
+    if (error) {
+      let msg = error.message;
+      try { const j = await error.context.json(); msg = j.error || msg; } catch (e) { /* ignore */ }
+      return { error: msg };
+    }
+    if (data && data.error) return { error: data.error };
+    return { data };
+  };
+  const validCred = (email, password) => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { alert('সঠিক ইমেইল দিন'); return false; }
+    if (password.length < 8) { alert('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'); return false; }
+    return true;
+  };
+  const createSomiti = () => once('create-somiti', async () => {
+    const name = newSomiti.name.trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 80) { alert('সমিতির নাম ২ থেকে ৮০ অক্ষরের মধ্যে দিন'); return; }
+    if (!validCred(newSomiti.email, newSomiti.password)) return;
+    setPlatformBusy(true);
+    const r = await invokeManage({ action: 'create_somiti', name, email: newSomiti.email.trim(), password: newSomiti.password });
+    setPlatformBusy(false);
+    if (r.error) { alert('তৈরি করা যায়নি: ' + r.error); return; }
+    setNewSomiti({ name: '', email: '', password: '' });
+    await loadPlatform();
+    alert('"' + name + '" সমিতি ও অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে। এখন এই ইমেইল-পাসওয়ার্ড দিয়ে লগইন করা যাবে।');
+  });
+  const toggleSomiti = (row) => once('somiti-' + row.somiti_id, async () => {
+    const next = row.status === 'active' ? 'suspended' : 'active';
+    if (!window.confirm(next === 'suspended' ? '"' + row.name + '" সমিতির সবার অ্যাক্সেস বন্ধ করবেন? (তথ্য মুছবে না, আবার চালু করা যাবে)' : '"' + row.name + '" সমিতি আবার চালু করবেন?')) return;
+    const { error } = await supabase.rpc('set_somiti_status', { p_id: row.somiti_id, p_status: next });
+    if (error) { alert('বদলানো যায়নি: ' + error.message); return; }
+    await loadPlatform();
+  });
+  const removeSomiti = (row) => once('somiti-del-' + row.somiti_id, async () => {
+    const typed = window.prompt('এই সমিতির সব তথ্য (সদস্য, জমা, লোন, খরচ) স্থায়ীভাবে মুছে যাবে।\nনিশ্চিত করতে সমিতির নাম হুবহু লিখুন: ' + row.name);
+    if (typed === null) return;
+    if (typed.trim() !== row.name) { alert('নাম মেলেনি, মোছা হয়নি'); return; }
+    const ul = await supabase.rpc('somiti_users', { p_somiti: row.somiti_id });
+    const users = ul.data || [];
+    const { error } = await supabase.rpc('delete_somiti', { p_id: row.somiti_id });
+    if (error) { alert('মোছা যায়নি: ' + error.message); return; }
+    for (const u of users) await invokeManage({ action: 'remove_user', user_id: u.user_id });
+    await loadPlatform();
+  });
+  const resetUserPassword = (u) => once('pw-' + u.user_id, async () => {
+    const pw = pwInputs[u.user_id] || '';
+    if (pw.length < 8) { alert('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'); return; }
+    const r = await invokeManage({ action: 'reset_password', user_id: u.user_id, password: pw });
+    if (r.error) { alert('পাসওয়ার্ড বদলানো যায়নি: ' + r.error); return; }
+    setPwInputs(prev => ({ ...prev, [u.user_id]: '' }));
+    alert('পাসওয়ার্ড বদলানো হয়েছে');
+  });
+  const addSomitiAdmin = (somitiId) => once('add-admin', async () => {
+    if (!validCred(addAdminForm.email, addAdminForm.password)) return;
+    const r = await invokeManage({ action: 'add_admin', somiti_id: somitiId, email: addAdminForm.email.trim(), password: addAdminForm.password });
+    if (r.error) { alert('অ্যাডমিন যোগ করা যায়নি: ' + r.error); return; }
+    setAddAdminForm({ email: '', password: '' });
+    await loadSomitiUsers(somitiId);
+    await loadPlatform();
+  });
+  const removeSomitiUser = (u, somitiId) => once('rm-' + u.user_id, async () => {
+    if (!window.confirm(u.email + ' অ্যাকাউন্টটি মুছে ফেলবেন?')) return;
+    const r = await invokeManage({ action: 'remove_user', user_id: u.user_id });
+    if (r.error) { alert('মোছা যায়নি: ' + r.error); return; }
+    await loadSomitiUsers(somitiId);
+    await loadPlatform();
+  });
+  useEffect(() => {
+    if (activeTab === 'platform' && access && access.isSuper) loadPlatform();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, access]);
+
   const menuItems = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: '📊' },
     { id: 'members', label: 'সদস্য', icon: '👥' },
@@ -760,6 +901,7 @@ function App() {
     { id: 'expenses', label: 'খরচ', icon: '📉' },
     { id: 'reports', label: 'রিপোর্ট', icon: '📋' },
     { id: 'settings', label: 'সেটিংস', icon: '⚙️' },
+    ...(access && access.isSuper ? [{ id: 'platform', label: 'সুপার অ্যাডমিন', icon: '🛡️' }] : []),
   ];
 
   // Members Functions
@@ -1070,6 +1212,27 @@ function App() {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">লোড হচ্ছে...</div>;
   }
 
+  if (isLoggedIn && !accessLoaded) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-600">লোড হচ্ছে...</div>;
+  }
+
+  if (isLoggedIn && access && (access.none || access.status !== 'active')) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div role="alert" className="bg-white rounded-2xl border border-gray-200 shadow-lg p-8 w-full max-w-md text-center">
+          <div className="text-5xl mb-4">{access.none ? '🔒' : '⏸️'}</div>
+          <h1 className="text-xl font-bold text-gray-900 mb-2">{access.none ? 'অ্যাক্সেস নেই' : 'অ্যাক্সেস সাময়িক বন্ধ'}</h1>
+          <p className="text-sm text-gray-700 mb-6">
+            {access.none
+              ? 'এই অ্যাকাউন্টে কোনো সমিতির অ্যাক্সেস দেওয়া হয়নি। যিনি আপনাকে সিস্টেমটি দিয়েছেন তার সাথে যোগাযোগ করুন।'
+              : '"' + (access.name || '') + '" সমিতির অ্যাক্সেস এখন সাময়িকভাবে বন্ধ আছে। যিনি আপনাকে সিস্টেমটি দিয়েছেন তার সাথে যোগাযোগ করুন।'}
+          </p>
+          <button onClick={handleLogout} className="bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-5 h-9 rounded-lg text-sm font-semibold">লগআউট করুন</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-teal-600 via-cyan-500 to-teal-500 flex items-center justify-center p-4">
@@ -1094,7 +1257,7 @@ function App() {
               <label className="block text-sm font-medium text-gray-700 mb-2">পাসওয়ার্ড</label>
               <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="পাসওয়ার্ড" aria-label="পাসওয়ার্ড" autoComplete="current-password" />
             </div>
-            {loginError && <p className="text-sm text-red-600">{loginError}</p>}
+            {loginError && <p role="alert" className="text-sm text-orange-700 font-medium">{loginError}</p>}
             <button type="submit" disabled={loggingIn} className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition duration-200 disabled:opacity-60">
               {loggingIn ? 'প্রবেশ করা হচ্ছে...' : 'প্রবেশ করুন'}
             </button>
@@ -1170,6 +1333,7 @@ function App() {
               </svg>
             </button>
             <h1 className="text-[15px] md:text-xl font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent whitespace-nowrap truncate">সমিতি ম্যানেজার</h1>
+            {access && access.name && <span className="hidden md:inline text-sm text-gray-700 font-medium truncate">· {access.name}</span>}
           </div>
           <div className="text-[11px] md:text-sm text-gray-600 font-medium whitespace-nowrap shrink-0 ml-2"><span className="hidden md:inline">📅 </span>{new Date().toLocaleDateString('bn-BD')}</div>
         </header>
@@ -2441,6 +2605,89 @@ function App() {
                   </div>
                 </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'platform' && access && access.isSuper && (
+            <div className="p-3 md:p-8 max-w-6xl mx-auto">
+              <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-3 md:mb-6">🛡️ সুপার অ্যাডমিন</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-6">
+                {[['মোট সমিতি', platform.length], ['চালু', platform.filter(x => x.status === 'active').length], ['বন্ধ', platform.filter(x => x.status !== 'active').length], ['মোট অ্যাডমিন', platform.reduce((a, x) => a + Number(x.admins), 0)]].map(([l, v]) => (
+                  <div key={l} className="bg-white rounded-xl border border-gray-200 p-3 md:p-4">
+                    <p className="text-xs text-gray-700">{l}</p>
+                    <p className="text-xl md:text-2xl font-bold text-teal-700">{v}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-white rounded-xl border border-teal-200 p-3 md:p-6 mb-4 md:mb-6">
+                <h3 className="text-base md:text-lg font-bold text-gray-900 mb-1">➕ নতুন সমিতি ও অ্যাডমিন অ্যাকাউন্ট</h3>
+                <p className="text-xs md:text-sm text-gray-600 mb-3">সমিতির নাম, অ্যাডমিনের ইমেইল ও পাসওয়ার্ড দিন। তৈরি হলেই তারা এই ইমেইল-পাসওয়ার্ড দিয়ে লগইন করতে পারবে এবং শুধু নিজেদের সমিতির তথ্য দেখবে।</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-3 mb-3">
+                  <input type="text" maxLength={80} value={newSomiti.name} onChange={(e) => setNewSomiti({ ...newSomiti, name: e.target.value })} placeholder="সমিতির নাম" aria-label="নতুন সমিতির নাম" className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
+                  <input type="email" value={newSomiti.email} onChange={(e) => setNewSomiti({ ...newSomiti, email: e.target.value })} placeholder="অ্যাডমিনের ইমেইল" aria-label="অ্যাডমিনের ইমেইল" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
+                  <input type="text" value={newSomiti.password} onChange={(e) => setNewSomiti({ ...newSomiti, password: e.target.value })} placeholder="পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" aria-label="অ্যাডমিনের পাসওয়ার্ড" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
+                </div>
+                <button onClick={createSomiti} disabled={platformBusy} className="whitespace-nowrap bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-4 h-9 rounded-lg text-sm font-semibold hover:shadow-lg transition disabled:opacity-50">
+                  {platformBusy ? 'তৈরি হচ্ছে...' : '✓ সমিতি ও অ্যাকাউন্ট তৈরি করুন'}
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {platform.map((row) => {
+                  const own = row.somiti_id === access.somitiId;
+                  const open = openSomitiId === row.somiti_id;
+                  return (
+                    <div key={row.somiti_id} className="bg-white rounded-xl border border-gray-200 p-3 md:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-base md:text-lg font-bold text-gray-900 break-words [overflow-wrap:anywhere]">{row.name} {own && <span className="text-xs font-semibold text-teal-700">(আপনার সমিতি)</span>}</h3>
+                          <span className={'inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ' + (row.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-800')}>{row.status === 'active' ? 'চালু' : 'সাময়িক বন্ধ'}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button onClick={() => { const o = open ? null : row.somiti_id; setOpenSomitiId(o); if (o) loadSomitiUsers(o); }} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">👤 অ্যাকাউন্ট</button>
+                          {!own && (
+                            <>
+                              <button onClick={() => toggleSomiti(row)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">{row.status === 'active' ? '⏸ বন্ধ করুন' : '▶ চালু করুন'}</button>
+                              <button onClick={() => removeSomiti(row)} className="whitespace-nowrap bg-gray-800 text-white px-3 h-9 rounded-lg text-sm font-medium">🗑 মুছুন</button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-xs md:text-sm">
+                        <div className="bg-gray-50 rounded-lg p-2"><p className="text-gray-700">সদস্য</p><p className="font-bold text-gray-900">{row.members}</p></div>
+                        <div className="bg-gray-50 rounded-lg p-2"><p className="text-gray-700">অ্যাডমিন</p><p className="font-bold text-gray-900">{row.admins}</p></div>
+                        <div className="bg-gray-50 rounded-lg p-2"><p className="text-gray-700">সক্রিয় লোন</p><p className="font-bold text-gray-900">{row.active_loans}</p></div>
+                        <div className="bg-gray-50 rounded-lg p-2"><p className="text-gray-700">মোট সংগ্রহ</p><p className="font-bold text-teal-700">৳{money(Number(row.total_collection))}</p></div>
+                      </div>
+                      {open && (
+                        <div className="mt-3 border-t border-gray-200 pt-3">
+                          <p className="text-sm font-semibold text-gray-900 mb-2">অ্যাকাউন্টসমূহ</p>
+                          {(somitiUsers[row.somiti_id] || []).map((u) => (
+                            <div key={u.user_id} className="flex flex-wrap items-center gap-2 mb-2">
+                              <span className="text-sm text-gray-900 break-all min-w-0 flex-1">{u.email}</span>
+                              {!own && (
+                                <>
+                                  <input type="text" value={pwInputs[u.user_id] || ''} onChange={(e) => setPwInputs({ ...pwInputs, [u.user_id]: e.target.value })} placeholder="নতুন পাসওয়ার্ড" aria-label={u.email + ' এর নতুন পাসওয়ার্ড'} autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg w-40 bg-white" />
+                                  <button onClick={() => resetUserPassword(u)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">🔑 পাসওয়ার্ড বদলান</button>
+                                  <button onClick={() => removeSomitiUser(u, row.somiti_id)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">✕ সরান</button>
+                                </>
+                              )}
+                            </div>
+                          ))}
+                          {!own && (
+                            <div className="flex flex-wrap items-center gap-2 mt-3">
+                              <input type="email" value={addAdminForm.email} onChange={(e) => setAddAdminForm({ ...addAdminForm, email: e.target.value })} placeholder="আরেকজন অ্যাডমিনের ইমেইল" aria-label="নতুন অ্যাডমিনের ইমেইল" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg flex-1 min-w-[10rem] bg-white" />
+                              <input type="text" value={addAdminForm.password} onChange={(e) => setAddAdminForm({ ...addAdminForm, password: e.target.value })} placeholder="পাসওয়ার্ড" aria-label="নতুন অ্যাডমিনের পাসওয়ার্ড" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg w-40 bg-white" />
+                              <button onClick={() => addSomitiAdmin(row.somiti_id)} className="whitespace-nowrap bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-3 h-9 rounded-lg text-sm font-semibold">➕ অ্যাডমিন যোগ</button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
