@@ -3097,7 +3097,7 @@ function App() {
                       setShowLogoutConfirm(false);
                       handleLogout();
                     }}
-                    className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 hover:shadow-lg text-white px-4 py-2 rounded-lg font-medium transition text-sm"
+                    className="w-full bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-4 py-2 rounded-lg font-medium transition text-sm"
                   >
                     ✓ লগআউট করুন
                   </button>
