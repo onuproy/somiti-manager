@@ -2644,7 +2644,7 @@ function App() {
                                         deleteMember(member.id);
                                       }
                                     }}
-                                    className="h-9 bg-gray-100 text-gray-700 px-4 rounded-lg font-medium text-sm hover:bg-gray-200 transition whitespace-nowrap"
+                                    className="h-9 bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-4 rounded-lg font-medium text-sm transition whitespace-nowrap"
                                   >
                                     🗑️ মুছুন
                                   </button>
@@ -2722,7 +2722,7 @@ function App() {
                   <p className="text-sm text-gray-600 mb-4">ডেমো তথ্য থেকে মুক্ত হয়ে একদম ফ্রেশ সিস্টেম শুরু করতে চাইলে এখান থেকে সব মুছে ফেলুন। সদস্য, জমা, লোন ও খরচ ডেটাবেজ থেকেও মুছে যাবে। এটি আর ফেরত আনা যাবে না।</p>
                   <button
                     onClick={() => setShowResetConfirm(true)}
-                    className="bg-gray-800 text-white px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-900 transition"
+                    className="bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-4 py-2 rounded-lg font-medium text-sm transition"
                   >
                     🧹 সব তথ্য মুছে ফেলুন
                   </button>
@@ -2782,11 +2782,11 @@ function App() {
                           <span className={'inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ' + (row.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-800')}>{row.status === 'active' ? 'চালু' : 'সাময়িক বন্ধ'}</span>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <button onClick={() => { const o = open ? null : row.somiti_id; setOpenSomitiId(o); if (o) loadSomitiUsers(o); }} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">👤 অ্যাকাউন্ট</button>
+                          <button onClick={() => { const o = open ? null : row.somiti_id; setOpenSomitiId(o); if (o) loadSomitiUsers(o); }} aria-expanded={open} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">👤 অ্যাকাউন্ট <span className="inline-block text-xs ml-0.5 transition-transform" style={{ transform: open ? 'rotate(180deg)' : 'none' }}>▼</span></button>
                           {!own && (
                             <>
                               <button onClick={() => toggleSomiti(row)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">{row.status === 'active' ? '⏸ বন্ধ করুন' : '▶ চালু করুন'}</button>
-                              <button onClick={() => removeSomiti(row)} className="whitespace-nowrap bg-gray-800 text-white px-3 h-9 rounded-lg text-sm font-medium">🗑 মুছুন</button>
+                              <button onClick={() => removeSomiti(row)} className="whitespace-nowrap bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-3 h-9 rounded-lg text-sm font-medium">🗑 মুছুন</button>
                             </>
                           )}
                         </div>
@@ -2807,7 +2807,7 @@ function App() {
                                 <>
                                   <PasswordField value={pwInputs[u.user_id] || ''} onChange={(v) => setPwInputs({ ...pwInputs, [u.user_id]: v })} placeholder="নতুন পাসওয়ার্ড" label={u.email + ' এর নতুন পাসওয়ার্ড'} width="w-44" />
                                   <button onClick={() => resetUserPassword(u)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">🔑 পাসওয়ার্ড বদলান</button>
-                                  <button onClick={() => removeSomitiUser(u, row.somiti_id)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">✕ সরান</button>
+                                  <button onClick={() => removeSomitiUser(u, row.somiti_id)} className="whitespace-nowrap bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-3 h-9 rounded-lg text-sm font-medium">✕ সরান</button>
                                 </>
                               )}
                             </div>
@@ -2987,7 +2987,7 @@ function App() {
                             {canDeleteExpense(expense) ? (
                               <button
                                 onClick={() => deleteExpense(expense.id)}
-                                aria-label="মুছুন" title={'যোগ করার ' + DELETE_MINUTES + ' মিনিটের মধ্যে মোছা যায়'} className="text-teal-700 hover:text-teal-800 font-semibold transition px-1.5"
+                                aria-label="মুছুন" title={'যোগ করার ' + DELETE_MINUTES + ' মিনিটের মধ্যে মোছা যায়'} className="text-red-700 hover:bg-red-50 rounded font-semibold transition px-1.5"
                               >
                                 🗑<span className="hidden md:inline"> মুছুন</span>
                               </button>
@@ -3015,7 +3015,7 @@ function App() {
                                 <button
                                   onClick={() => cancelExpense(expense.id)}
                                   disabled={cancelReason.trim().length < 5}
-                                  className="whitespace-nowrap bg-gray-800 text-white px-4 h-9 rounded-lg text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="whitespace-nowrap bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-4 h-9 rounded-lg text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   ✓ বাতিল নিশ্চিত করুন
                                 </button>
@@ -3064,7 +3064,7 @@ function App() {
                   <button
                     onClick={resetEverything}
                     disabled={resetText.trim() !== 'মুছে ফেলুন' || resetting}
-                    className="w-full bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg font-medium transition text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="w-full bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 px-4 py-2 rounded-lg font-medium transition text-sm disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {resetting ? 'মুছে ফেলা হচ্ছে...' : '✓ সব মুছে ফেলুন'}
                   </button>
