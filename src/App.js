@@ -925,6 +925,9 @@ function App() {
     if (error) {
       let msg = error.message;
       try { const j = await error.context.json(); msg = j.error || msg; } catch (e) { /* ignore */ }
+      if (/not signed in|invalid jwt|jwt expired|session/i.test(String(msg)) || (error.context && error.context.status === 401)) {
+        msg = 'আপনার লগইন সেশন আর বৈধ নেই (পাসওয়ার্ড বদলানো বা অনেকক্ষণ পার হওয়ার কারণে হতে পারে)। লগআউট করে আবার লগইন করুন।';
+      }
       return { error: msg };
     }
     if (data && data.error) return { error: data.error };
