@@ -3041,7 +3041,8 @@ function App() {
 
           {showResetConfirm && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-              <div role="dialog" aria-modal="true" aria-labelledby="reset-title" tabIndex={-1} className="bg-white rounded-2xl shadow-2xl p-6 md:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto outline-none">
+              <div role="dialog" aria-modal="true" aria-labelledby="reset-title" tabIndex={-1} className="relative bg-white rounded-2xl shadow-2xl p-6 md:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto outline-none">
+                <button type="button" onClick={() => { setShowResetConfirm(false); setResetText(''); }} aria-label="বন্ধ করুন" title="বন্ধ করুন" className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition text-lg leading-none">✕</button>
                 <div className="text-center mb-5">
                   <div className="text-5xl mb-3">🧹</div>
                   <h2 id="reset-title" className="text-xl font-bold text-gray-900 mb-2">সব তথ্য মুছে ফেলবেন?</h2>
@@ -3055,12 +3056,6 @@ function App() {
                   className="w-full h-10 px-3 mb-4 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
                 <div className="flex flex-col gap-3">
-                  <button
-                    onClick={() => { setShowResetConfirm(false); setResetText(''); }}
-                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-900 px-4 py-2 rounded-lg font-medium transition border border-gray-300 text-sm"
-                  >
-                    ✕ বাতিল করুন
-                  </button>
                   <button
                     onClick={resetEverything}
                     disabled={resetText.trim() !== 'মুছে ফেলুন' || resetting}
@@ -3079,19 +3074,14 @@ function App() {
           )}
           {showLogoutConfirm && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-              <div role="dialog" aria-modal="true" aria-labelledby="logout-title" tabIndex={-1} className="bg-white rounded-2xl border-2 border-teal-200 p-6 md:p-8 w-full max-w-sm mx-4 shadow-2xl outline-none">
+              <div role="dialog" aria-modal="true" aria-labelledby="logout-title" tabIndex={-1} className="relative bg-white rounded-2xl border-2 border-teal-200 p-6 md:p-8 w-full max-w-sm mx-4 shadow-2xl outline-none">
+                <button type="button" onClick={() => setShowLogoutConfirm(false)} aria-label="বন্ধ করুন" title="বন্ধ করুন" className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition text-lg leading-none">✕</button>
                 <div className="text-center mb-8">
                   <div className="text-6xl mb-4">🚪</div>
                   <h2 id="logout-title" className="text-2xl font-bold bg-gradient-to-r from-teal-700 to-cyan-700 bg-clip-text text-transparent mb-2">লগআউট করবেন?</h2>
                   <p className="text-gray-600 text-sm md:text-base">আপনি কি নিশ্চিত যে লগআউট করতে চান?</p>
                 </div>
                 <div className="flex flex-col gap-3 w-full">
-                  <button
-                    onClick={() => setShowLogoutConfirm(false)}
-                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-900 px-4 py-2 rounded-lg font-medium transition border border-gray-300 text-sm"
-                  >
-                    ✕ বাতিল করুন
-                  </button>
                   <button
                     onClick={() => {
                       setShowLogoutConfirm(false);
@@ -3165,7 +3155,8 @@ function DialogHost() {
         else if (e.key === 'Enter' && cur.type !== 'prompt') { e.preventDefault(); finish(okValue); }
       }}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby="app-dialog-msg"
-        className="bg-white rounded-2xl border-2 border-teal-200 p-6 w-full max-w-sm shadow-2xl">
+        className="relative bg-white rounded-2xl border-2 border-teal-200 p-6 w-full max-w-sm shadow-2xl">
+        {cur.type !== 'alert' && <button type="button" onClick={() => finish(cancelValue)} aria-label="বন্ধ করুন" title="বন্ধ করুন" className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition text-lg leading-none">✕</button>}
         <div className="text-center mb-5">
           <div className="text-5xl mb-3">{icon}</div>
           <h2 id="app-dialog-title" className="text-xl font-bold bg-gradient-to-r from-teal-700 to-cyan-700 bg-clip-text text-transparent mb-2">{title}</h2>
@@ -3183,12 +3174,6 @@ function DialogHost() {
             className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 hover:shadow-lg text-white h-9 px-4 rounded-lg font-medium transition text-sm">
             {cur.type === 'alert' ? 'ঠিক আছে' : '✓ নিশ্চিত করুন'}
           </button>
-          {cur.type !== 'alert' && (
-            <button onClick={() => finish(cancelValue)}
-              className="w-full bg-gray-100 hover:bg-gray-200 text-gray-900 h-9 px-4 rounded-lg font-medium transition border border-gray-300 text-sm">
-              ✕ বাতিল করুন
-            </button>
-          )}
         </div>
       </div>
     </div>
