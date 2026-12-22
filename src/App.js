@@ -213,6 +213,21 @@ const supabase = createClient(
   process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_i6bPJyy_eMF9Oa7nZjMjRg_UaSF5xEF'
 );
 
+function LoadingScreen({ text }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-teal-50 to-cyan-50" role="status" aria-live="polite">
+      <div className="flex flex-col items-center">
+        <div className="relative w-16 h-16 mb-4">
+          <div className="absolute inset-0 rounded-full border-4 border-teal-100"></div>
+          <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-teal-600 animate-spin"></div>
+          <div className="absolute inset-0 flex items-center justify-center text-2xl">🏦</div>
+        </div>
+        <p className="text-sm text-gray-600">{text}</p>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
@@ -227,6 +242,7 @@ function App() {
   const [toast, setToast] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPw, setShowLoginPw] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const isLoggedIn = !!session;
@@ -1281,11 +1297,11 @@ function App() {
   });
 
   if (!authReady) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-500">লোড হচ্ছে...</div>;
+    return <LoadingScreen text="লোড হচ্ছে…" />;
   }
 
   if (isLoggedIn && !accessLoaded) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-600">লোড হচ্ছে...</div>;
+    return <LoadingScreen text="লোড হচ্ছে…" />;
   }
 
   if (isLoggedIn && loadError) {
@@ -1304,14 +1320,7 @@ function App() {
   }
 
   if (isLoggedIn && dataLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50" role="status" aria-live="polite">
-        <div className="text-center">
-          <div className="text-4xl mb-3">🏦</div>
-          <p className="text-sm text-gray-600">তথ্য লোড হচ্ছে…</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen text="তথ্য লোড হচ্ছে…" />;
   }
 
   if (isLoggedIn && access && (access.none || access.status !== 'active')) {
@@ -1353,7 +1362,16 @@ function App() {
             </div>
             <div>
               <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1">পাসওয়ার্ড</label>
-              <input id="login-password" type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full h-9 px-3 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 transition" placeholder="পাসওয়ার্ড" aria-label="পাসওয়ার্ড" autoComplete="current-password" />
+              <div className="relative">
+                <input id="login-password" type={showLoginPw ? 'text' : 'password'} required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full h-9 pl-3 pr-10 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 transition" placeholder="পাসওয়ার্ড" aria-label="পাসওয়ার্ড" autoComplete="current-password" />
+                <button type="button" onClick={() => setShowLoginPw(v => !v)} aria-label={showLoginPw ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'} aria-pressed={showLoginPw} title={showLoginPw ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'} className="absolute inset-y-0 right-0 w-10 flex items-center justify-center text-gray-500 hover:text-teal-700">
+                  {showLoginPw ? (
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                  ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                  )}
+                </button>
+              </div>
             </div>
             {loginError && <p role="alert" className="text-sm text-orange-700 font-medium">{loginError}</p>}
             <button type="submit" disabled={loggingIn} className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 text-white h-9 text-sm rounded-lg font-semibold hover:shadow-lg transition duration-200 disabled:opacity-60">
