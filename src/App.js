@@ -213,6 +213,22 @@ const supabase = createClient(
   process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_i6bPJyy_eMF9Oa7nZjMjRg_UaSF5xEF'
 );
 
+function PasswordField({ value, onChange, placeholder, label, width = '' }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className={'relative ' + width}>
+      <input type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label} autoComplete="new-password" className="w-full h-9 pl-3 pr-9 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
+      <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'} aria-pressed={show} title={show ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'} className="absolute inset-y-0 right-0 w-9 flex items-center justify-center text-gray-500 hover:text-teal-700">
+        {show ? (
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+        ) : (
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
 function LoadingScreen({ text }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-teal-50 to-cyan-50" role="status" aria-live="polite">
@@ -2747,7 +2763,7 @@ function App() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-3 mb-3">
                   <input type="text" maxLength={80} value={newSomiti.name} onChange={(e) => setNewSomiti({ ...newSomiti, name: e.target.value })} placeholder="সমিতির নাম" aria-label="নতুন সমিতির নাম" className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
                   <input type="email" value={newSomiti.email} onChange={(e) => setNewSomiti({ ...newSomiti, email: e.target.value })} placeholder="অ্যাডমিনের ইমেইল" aria-label="অ্যাডমিনের ইমেইল" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
-                  <input type="text" value={newSomiti.password} onChange={(e) => setNewSomiti({ ...newSomiti, password: e.target.value })} placeholder="পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" aria-label="অ্যাডমিনের পাসওয়ার্ড" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white" />
+                  <PasswordField value={newSomiti.password} onChange={(v) => setNewSomiti({ ...newSomiti, password: v })} placeholder="পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" label="অ্যাডমিনের পাসওয়ার্ড" />
                 </div>
                 <button onClick={createSomiti} disabled={platformBusy} className="whitespace-nowrap bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-4 h-9 rounded-lg text-sm font-semibold hover:shadow-lg transition disabled:opacity-50">
                   {platformBusy ? 'তৈরি হচ্ছে...' : '✓ সমিতি ও অ্যাকাউন্ট তৈরি করুন'}
@@ -2789,7 +2805,7 @@ function App() {
                               <span className="text-sm text-gray-900 break-all min-w-0 flex-1">{u.email}</span>
                               {u.user_id !== session?.user?.id && (
                                 <>
-                                  <input type="text" value={pwInputs[u.user_id] || ''} onChange={(e) => setPwInputs({ ...pwInputs, [u.user_id]: e.target.value })} placeholder="নতুন পাসওয়ার্ড" aria-label={u.email + ' এর নতুন পাসওয়ার্ড'} autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg w-40 bg-white" />
+                                  <PasswordField value={pwInputs[u.user_id] || ''} onChange={(v) => setPwInputs({ ...pwInputs, [u.user_id]: v })} placeholder="নতুন পাসওয়ার্ড" label={u.email + ' এর নতুন পাসওয়ার্ড'} width="w-44" />
                                   <button onClick={() => resetUserPassword(u)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">🔑 পাসওয়ার্ড বদলান</button>
                                   <button onClick={() => removeSomitiUser(u, row.somiti_id)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">✕ সরান</button>
                                 </>
@@ -2799,7 +2815,7 @@ function App() {
                           {(
                             <div className="flex flex-wrap items-center gap-2 mt-3">
                               <input type="email" value={addAdminForm.email} onChange={(e) => setAddAdminForm({ ...addAdminForm, email: e.target.value })} placeholder={own ? 'ম্যানেজারের ইমেইল' : 'আরেকজন অ্যাডমিনের ইমেইল'} aria-label="নতুন অ্যাডমিনের ইমেইল" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg flex-1 min-w-[10rem] bg-white" />
-                              <input type="text" value={addAdminForm.password} onChange={(e) => setAddAdminForm({ ...addAdminForm, password: e.target.value })} placeholder="পাসওয়ার্ড" aria-label="নতুন অ্যাডমিনের পাসওয়ার্ড" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg w-40 bg-white" />
+                              <PasswordField value={addAdminForm.password} onChange={(v) => setAddAdminForm({ ...addAdminForm, password: v })} placeholder="পাসওয়ার্ড" label="নতুন অ্যাডমিনের পাসওয়ার্ড" width="w-44" />
                               <button onClick={() => addSomitiAdmin(row.somiti_id)} className="whitespace-nowrap bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-3 h-9 rounded-lg text-sm font-semibold">➕ অ্যাডমিন যোগ</button>
                             </div>
                           )}
