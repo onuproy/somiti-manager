@@ -500,7 +500,7 @@ function App() {
 
   const saveSetting = async (key, value) => {
     const { error } = await supabase.from('app_settings').upsert({ somiti_id: access?.somitiId, key, value: String(value) }, { onConflict: 'somiti_id,key' });
-    if (error) { alert('সেটিংস সংরক্ষণ করা যায়নি: ' + error.message); return; }
+    if (error) { notify('সেটিংস সংরক্ষণ করা যায়নি: ' + error.message); return; }
     setToast('✓ সেটিংস সংরক্ষিত হয়েছে');
     setTimeout(() => setToast(''), 2500);
   };
@@ -509,28 +509,28 @@ function App() {
     if (savingContribution) return;
     const amount = round2(parseFloat(contributionForm.amount));
     if (!contributionForm.month || !contributionForm.date) {
-      alert('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
+      notify('দয়া করে মাস, পরিমাণ ও তারিখ দিন');
       return;
     }
     if (!validAmount(amount)) {
-      alert('জমার পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
+      notify('জমার পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
       return;
     }
     const now = dhakaNow();
     if (contributionForm.month > now.date.slice(0, 7)) {
-      alert('ভবিষ্যতের মাসের জমা আগে থেকে যোগ করা যাবে না');
+      notify('ভবিষ্যতের মাসের জমা আগে থেকে যোগ করা যাবে না');
       return;
     }
     if (contributionForm.date > now.date) {
-      alert('জমার তারিখ আজকের পরের হতে পারবে না');
+      notify('জমার তারিখ আজকের পরের হতে পারবে না');
       return;
     }
     if (contributionForm.date < contributionForm.month + '-01') {
-      alert('জমার তারিখ ওই মাসের আগে হতে পারবে না');
+      notify('জমার তারিখ ওই মাসের আগে হতে পারবে না');
       return;
     }
     if (contributions.some(c => c.memberId === memberId && c.month === contributionForm.month)) {
-      alert('এই মাসের জমা আগেই যোগ করা হয়েছে');
+      notify('এই মাসের জমা আগেই যোগ করা হয়েছে');
       return;
     }
     setSavingContribution(true);
@@ -541,7 +541,7 @@ function App() {
       .single();
     setSavingContribution(false);
     if (error) {
-      alert(error.code === '23505' ? 'এই মাসের জমা আগেই যোগ করা হয়েছে' : 'জমা যোগ করা যায়নি: ' + error.message);
+      notify(error.code === '23505' ? 'এই মাসের জমা আগেই যোগ করা হয়েছে' : 'জমা যোগ করা যায়নি: ' + error.message);
       return;
     }
     setContributions(prev => [...prev, rowToContribution(data)]);
@@ -554,7 +554,7 @@ function App() {
     if (!member || savingContribution) return;
     if (!monthlyStarted) return;
     if (contributions.some(c => c.memberId === id && c.month === currentMonth)) return;
-    if (!window.confirm(member.name + '-এর এই মাসের ৳' + money(monthlyContribution) + ' জমা রেকর্ড করবেন? জমা একবার রেকর্ড হলে আর বন্ধ করা যাবে না।')) return;
+    if (!await askConfirm(member.name + '-এর এই মাসের ৳' + money(monthlyContribution) + ' জমা রেকর্ড করবেন? জমা একবার রেকর্ড হলে আর বন্ধ করা যাবে না।')) return;
     setSavingContribution(true);
     const now = dhakaNow();
     const { data, error } = await supabase
@@ -564,7 +564,7 @@ function App() {
       .single();
     setSavingContribution(false);
     if (error) {
-      alert(error.code === '23505' ? 'এই মাসের জমা আগেই রেকর্ড করা হয়েছে' : 'জমা রেকর্ড করা যায়নি: ' + error.message);
+      notify(error.code === '23505' ? 'এই মাসের জমা আগেই রেকর্ড করা হয়েছে' : 'জমা রেকর্ড করা যায়নি: ' + error.message);
       return;
     }
     setContributions(prev => [...prev, rowToContribution(data)]);
@@ -573,18 +573,18 @@ function App() {
   const addExpenseImpl = async () => {
     const amount = round2(parseFloat(expenseForm.amount));
     if (!expenseForm.description.trim() || !expenseForm.date) {
-      alert('দয়া করে বর্ণনা ও তারিখ দিন');
+      notify('দয়া করে বর্ণনা ও তারিখ দিন');
       return;
     }
     if (!validAmount(amount)) {
-      alert('খরচের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
+      notify('খরচের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
       return;
     }
     if (editingExpenseId) {
       const patch = { description: expenseForm.description.trim(), amount, date: expenseForm.date, category: expenseForm.category };
       const { error: upErr } = await supabase.from('expenses').update(patch).eq('id', editingExpenseId).is('cancelled_at', null);
       if (upErr) {
-        alert('খরচ সংশোধন করা যায়নি: ' + upErr.message);
+        notify('খরচ সংশোধন করা যায়নি: ' + upErr.message);
         return;
       }
       setExpenses(prev => prev.map(e => (e.id === editingExpenseId ? { ...e, ...patch } : e)));
@@ -599,7 +599,7 @@ function App() {
       .select()
       .single();
     if (error) {
-      alert('খরচ যোগ করা যায়নি: ' + error.message);
+      notify('খরচ যোগ করা যায়নি: ' + error.message);
       return;
     }
     setExpenses(prev => [...prev, rowToExpense(data)]);
@@ -617,13 +617,13 @@ function App() {
   const cancelExpenseImpl = async (id) => {
     const reason = cancelReason.trim().replace(/\s+/g, ' ');
     if (reason.length < 5) {
-      alert('বাতিলের যৌক্তিক কারণ লিখুন (কমপক্ষে ৫ অক্ষর)');
+      notify('বাতিলের যৌক্তিক কারণ লিখুন (কমপক্ষে ৫ অক্ষর)');
       return;
     }
     const cancelledAt = new Date().toISOString();
     const { error } = await supabase.from('expenses').update({ cancelled_at: cancelledAt, cancel_reason: reason }).eq('id', id).is('cancelled_at', null);
     if (error) {
-      alert('খরচ বাতিল করা যায়নি: ' + error.message);
+      notify('খরচ বাতিল করা যায়নি: ' + error.message);
       return;
     }
     setExpenses(prev => prev.map(e => (e.id === id ? { ...e, cancelledAt, cancelReason: reason } : e)));
@@ -634,13 +634,13 @@ function App() {
   const deleteExpenseImpl = async (id) => {
     const target = allExpenses.find(e => e.id === id);
     if (!target || !canDeleteExpense(target)) {
-      alert('খরচ যোগ করার ' + DELETE_MINUTES + ' মিনিট পার হয়ে গেছে। এখন মোছা যাবে না — কারণ লিখে বাতিল করুন।');
+      notify('খরচ যোগ করার ' + DELETE_MINUTES + ' মিনিট পার হয়ে গেছে। এখন মোছা যাবে না — কারণ লিখে বাতিল করুন।');
       return;
     }
-    if (!window.confirm('এই খরচটি মুছে ফেলবেন? (শুধু এখনকার ' + DELETE_MINUTES + ' মিনিটের মধ্যে মোছা যায়)')) return;
+    if (!await askConfirm('এই খরচটি মুছে ফেলবেন? (শুধু এখনকার ' + DELETE_MINUTES + ' মিনিটের মধ্যে মোছা যায়)')) return;
     const { error } = await supabase.from('expenses').delete().eq('id', id);
     if (error) {
-      alert('খরচ মুছে ফেলা যায়নি: ' + error.message);
+      notify('খরচ মুছে ফেলা যায়নি: ' + error.message);
       return;
     }
     setExpenses(prev => prev.filter(e => e.id !== id));
@@ -651,24 +651,24 @@ function App() {
     if (delta > 0) {
       const due = toISODate(dueDateFor(loan.createdDate, loan.paidInstallments + 1, meetingDay));
       if (due > dhakaNow().date) {
-        alert('এই কিস্তির তারিখ (' + new Date(due).toLocaleDateString('bn-BD') + ') এখনো আসেনি। আগাম শোধ করতে "সম্পূর্ণ পরিশোধ" ব্যবহার করুন।');
+        notify('এই কিস্তির তারিখ (' + new Date(due).toLocaleDateString('bn-BD') + ') এখনো আসেনি। আগাম শোধ করতে "সম্পূর্ণ পরিশোধ" ব্যবহার করুন।');
         return;
       }
     } else if (!(loan.lastPaidAt && Date.now() - new Date(loan.lastPaidAt).getTime() <= UNDO_MINUTES * 60000)) {
-      alert('শোধের ' + UNDO_MINUTES + ' মিনিট পার হয়ে গেছে, এখন আর বাতিল করা যাবে না।');
+      notify('শোধের ' + UNDO_MINUTES + ' মিনিট পার হয়ে গেছে, এখন আর বাতিল করা যাবে না।');
       return;
     }
     const lastPaidAt = delta > 0 ? new Date().toISOString() : null;
     const paid = Math.min(Math.max(loan.paidInstallments + delta, 0), loan.totalInstallments);
     const status = paid >= loan.totalInstallments ? 'completed' : 'active';
-    if (status === 'completed' && !window.confirm('এটি শেষ কিস্তি। পরিশোধ করলে লোনটি "পরিশোধিত" হয়ে লক হয়ে যাবে এবং আর বদলানো যাবে না। নিশ্চিত?')) return;
+    if (status === 'completed' && !await askConfirm('এটি শেষ কিস্তি। পরিশোধ করলে লোনটি "পরিশোধিত" হয়ে লক হয়ে যাবে এবং আর বদলানো যাবে না। নিশ্চিত?')) return;
     const { data, error } = await supabase.from('loans').update({ paid_installments: paid, status, last_paid_at: lastPaidAt }).eq('id', loan.id).eq('paid_installments', loan.paidInstallments).neq('status', 'completed').select('id');
     if (error) {
-      alert('কিস্তি আপডেট করা যায়নি: ' + error.message);
+      notify('কিস্তি আপডেট করা যায়নি: ' + error.message);
       return;
     }
     if (!data || data.length !== 1) {
-      alert('এই লোনটি অন্য কোথাও বদলে গেছে। তথ্য নতুন করে লোড করা হচ্ছে।');
+      notify('এই লোনটি অন্য কোথাও বদলে গেছে। তথ্য নতুন করে লোড করা হচ্ছে।');
       setReloadKey(k => k + 1);
       return;
     }
@@ -681,15 +681,15 @@ function App() {
     const today = dhakaNow().date;
     const date = payoffDates[loan.id] || today;
     if (date > today) {
-      alert('পরিশোধের তারিখ আজকের পরের হতে পারবে না');
+      notify('পরিশোধের তারিখ আজকের পরের হতে পারবে না');
       return;
     }
     if (date < String(loan.createdDate).slice(0, 10)) {
-      alert('পরিশোধের তারিখ লোন নেওয়ার তারিখের আগে হতে পারবে না');
+      notify('পরিশোধের তারিখ লোন নেওয়ার তারিখের আগে হতে পারবে না');
       return;
     }
     const rest = loanOutstanding(loan);
-    if (!window.confirm(loan.member + '-এর ' + loan.paidInstallments + 'টি কিস্তির পর বাকি ৳' + money(rest) + ' একসাথে পরিশোধ করে লোনটি সম্পূর্ণ বন্ধ করবেন? পরিশোধের তারিখ: ' + new Date(date).toLocaleDateString('bn-BD') + '। এরপর আর বদলানো যাবে না, সদস্য নতুন লোন নিতে পারবেন।')) return;
+    if (!await askConfirm(loan.member + '-এর ' + loan.paidInstallments + 'টি কিস্তির পর বাকি ৳' + money(rest) + ' একসাথে পরিশোধ করে লোনটি সম্পূর্ণ বন্ধ করবেন? পরিশোধের তারিখ: ' + new Date(date).toLocaleDateString('bn-BD') + '। এরপর আর বদলানো যাবে না, সদস্য নতুন লোন নিতে পারবেন।')) return;
     setSavingPayoff(true);
     const { data, error } = await supabase
       .from('loans')
@@ -700,11 +700,11 @@ function App() {
       .select('id');
     setSavingPayoff(false);
     if (error) {
-      alert('সম্পূর্ণ পরিশোধ রেকর্ড করা যায়নি: ' + error.message);
+      notify('সম্পূর্ণ পরিশোধ রেকর্ড করা যায়নি: ' + error.message);
       return;
     }
     if (!data || data.length !== 1) {
-      alert('এই লোনটি অন্য কোথাও বদলে গেছে। তথ্য নতুন করে লোড করা হচ্ছে।');
+      notify('এই লোনটি অন্য কোথাও বদলে গেছে। তথ্য নতুন করে লোড করা হচ্ছে।');
       setReloadKey(k => k + 1);
       return;
     }
@@ -725,10 +725,10 @@ function App() {
   const noData = members.length === 0 && contributions.length === 0 && allExpenses.length === 0 && loanRows.length === 0;
   const importDemoImpl = async () => {
     if (!noData) {
-      alert('ডেমো তথ্য শুধু খালি সিস্টেমে আনা যায়। আগে "সব তথ্য মুছে ফেলুন" করুন।');
+      notify('ডেমো তথ্য শুধু খালি সিস্টেমে আনা যায়। আগে "সব তথ্য মুছে ফেলুন" করুন।');
       return;
     }
-    if (!window.confirm('ডেমো তথ্য (১০ জন সদস্য, গত ৩ মাসের জমা, ২টি লোন ও ২টি খরচ) আনবেন?')) return;
+    if (!await askConfirm('ডেমো তথ্য (১০ জন সদস্য, গত ৩ মাসের জমা, ২টি লোন ও ২টি খরচ) আনবেন?')) return;
     setImportingDemo(true);
     const made = { members: [], contributions: [], expenses: [], loans: [] };
     try {
@@ -767,14 +767,14 @@ function App() {
       setContributions(cres.data.map(rowToContribution));
       setExpenses(eres.data.map(rowToExpense));
       setLoanRows(loanOut);
-      alert('ডেমো তথ্য আনা হয়েছে।');
+      notify('ডেমো তথ্য আনা হয়েছে।');
     } catch (err) {
       // আংশিক তথ্য থাকলে ফিরিয়ে নেওয়া হয়
       if (made.loans.length) await supabase.from('loans').delete().in('id', made.loans);
       if (made.contributions.length) await supabase.from('contributions').delete().in('id', made.contributions);
       if (made.expenses.length) await supabase.from('expenses').delete().in('id', made.expenses);
       if (made.members.length) await supabase.from('members').delete().in('id', made.members);
-      alert('ডেমো তথ্য আনা যায়নি: ' + (err.message || err));
+      notify('ডেমো তথ্য আনা যায়নি: ' + (err.message || err));
     } finally {
       setImportingDemo(false);
     }
@@ -786,7 +786,7 @@ function App() {
     for (const table of ['contributions', 'loans', 'expenses', 'members']) {
       const { error } = await supabase.from(table).delete().gte('id', 0);
       if (error) {
-        alert('মুছে ফেলা যায়নি (' + table + '): ' + error.message);
+        notify('মুছে ফেলা যায়নি (' + table + '): ' + error.message);
         setResetting(false);
         return;
       }
@@ -800,7 +800,7 @@ function App() {
     setShowResetConfirm(false);
     setResetText('');
     setResetting(false);
-    alert('সব তথ্য মুছে ফেলা হয়েছে। এখন নতুন করে শুরু করতে পারেন।');
+    notify('সব তথ্য মুছে ফেলা হয়েছে। এখন নতুন করে শুরু করতে পারেন।');
   };
 
   // কোনো কাজ না করলে ${IDLE_LIMIT_MIN} মিনিট পর (বা একটানা ${MAX_SESSION_HOURS} ঘণ্টা পর) নিজে থেকে লগআউট
@@ -895,7 +895,7 @@ function App() {
   const loadPlatform = async () => {
     const { data, error } = await supabase.rpc('platform_stats');
     if (error) {
-      alert('সমিতির তালিকা লোড করা যায়নি: ' + error.message);
+      notify('সমিতির তালিকা লোড করা যায়নি: ' + error.message);
       return;
     }
     setPlatform(data || []);
@@ -915,65 +915,65 @@ function App() {
     return { data };
   };
   const validCred = (email, password) => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { alert('সঠিক ইমেইল দিন'); return false; }
-    if (password.length < 8) { alert('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'); return false; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { notify('সঠিক ইমেইল দিন'); return false; }
+    if (password.length < 8) { notify('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'); return false; }
     return true;
   };
   const createSomiti = () => once('create-somiti', async () => {
     const name = newSomiti.name.trim().replace(/\s+/g, ' ');
-    if (name.length < 2 || name.length > 80) { alert('সমিতির নাম ২ থেকে ৮০ অক্ষরের মধ্যে দিন'); return; }
+    if (name.length < 2 || name.length > 80) { notify('সমিতির নাম ২ থেকে ৮০ অক্ষরের মধ্যে দিন'); return; }
     if (!validCred(newSomiti.email, newSomiti.password)) return;
     setPlatformBusy(true);
     const r = await invokeManage({ action: 'create_somiti', name, email: newSomiti.email.trim(), password: newSomiti.password });
     setPlatformBusy(false);
-    if (r.error) { alert('তৈরি করা যায়নি: ' + r.error); return; }
+    if (r.error) { notify('তৈরি করা যায়নি: ' + r.error); return; }
     setNewSomiti({ name: '', email: '', password: '' });
     await loadPlatform();
-    alert('"' + name + '" সমিতি ও অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে। এখন এই ইমেইল-পাসওয়ার্ড দিয়ে লগইন করা যাবে।');
+    notify('"' + name + '" সমিতি ও অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে। এখন এই ইমেইল-পাসওয়ার্ড দিয়ে লগইন করা যাবে।');
   });
   const toggleSomiti = (row) => once('somiti-' + row.somiti_id, async () => {
     const next = row.status === 'active' ? 'suspended' : 'active';
-    if (!window.confirm(next === 'suspended' ? '"' + row.name + '" সমিতির সবার অ্যাক্সেস বন্ধ করবেন? (তথ্য মুছবে না, আবার চালু করা যাবে)' : '"' + row.name + '" সমিতি আবার চালু করবেন?')) return;
+    if (!await askConfirm(next === 'suspended' ? '"' + row.name + '" সমিতির সবার অ্যাক্সেস বন্ধ করবেন? (তথ্য মুছবে না, আবার চালু করা যাবে)' : '"' + row.name + '" সমিতি আবার চালু করবেন?')) return;
     const { error } = await supabase.rpc('set_somiti_status', { p_id: row.somiti_id, p_status: next });
-    if (error) { alert('বদলানো যায়নি: ' + error.message); return; }
+    if (error) { notify('বদলানো যায়নি: ' + error.message); return; }
     await loadPlatform();
   });
   const removeSomiti = (row) => once('somiti-del-' + row.somiti_id, async () => {
-    const typed = window.prompt('এই সমিতির সব তথ্য (সদস্য, জমা, লোন, খরচ) স্থায়ীভাবে মুছে যাবে।\nনিশ্চিত করতে সমিতির নাম হুবহু লিখুন: ' + row.name);
+    const typed = await askPrompt('এই সমিতির সব তথ্য (সদস্য, জমা, লোন, খরচ) স্থায়ীভাবে মুছে যাবে।\nনিশ্চিত করতে সমিতির নাম হুবহু লিখুন: ' + row.name);
     if (typed === null) return;
-    if (typed.trim() !== row.name) { alert('নাম মেলেনি, মোছা হয়নি'); return; }
+    if (typed.trim() !== row.name) { notify('নাম মেলেনি, মোছা হয়নি'); return; }
     const ul = await supabase.rpc('somiti_users', { p_somiti: row.somiti_id });
-    if (ul.error) { alert('অ্যাকাউন্টের তালিকা আনা যায়নি, মোছা হয়নি: ' + ul.error.message); return; }
+    if (ul.error) { notify('অ্যাকাউন্টের তালিকা আনা যায়নি, মোছা হয়নি: ' + ul.error.message); return; }
     const users = (ul.data || []).filter(u => u.user_id !== session?.user?.id);
     const { error } = await supabase.rpc('delete_somiti', { p_id: row.somiti_id });
-    if (error) { alert('মোছা যায়নি: ' + error.message); return; }
+    if (error) { notify('মোছা যায়নি: ' + error.message); return; }
     const failedUsers = [];
     for (const u of users) { const r = await invokeManage({ action: 'remove_user', user_id: u.user_id }); if (r.error) failedUsers.push(u.email); }
-    if (failedUsers.length) alert('সমিতি মোছা হয়েছে, কিন্তু এই লগইন মোছা যায়নি: ' + failedUsers.join(', '));
+    if (failedUsers.length) notify('সমিতি মোছা হয়েছে, কিন্তু এই লগইন মোছা যায়নি: ' + failedUsers.join(', '));
     setOpenSomitiId(null);
     setSomitiUsers(prev => { const n = { ...prev }; delete n[row.somiti_id]; return n; });
     await loadPlatform();
   });
   const resetUserPassword = (u) => once('pw-' + u.user_id, async () => {
     const pw = pwInputs[u.user_id] || '';
-    if (pw.length < 8) { alert('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'); return; }
+    if (pw.length < 8) { notify('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'); return; }
     const r = await invokeManage({ action: 'reset_password', user_id: u.user_id, password: pw });
-    if (r.error) { alert('পাসওয়ার্ড বদলানো যায়নি: ' + r.error); return; }
+    if (r.error) { notify('পাসওয়ার্ড বদলানো যায়নি: ' + r.error); return; }
     setPwInputs(prev => ({ ...prev, [u.user_id]: '' }));
-    alert('পাসওয়ার্ড বদলানো হয়েছে');
+    notify('পাসওয়ার্ড বদলানো হয়েছে');
   });
   const addSomitiAdmin = (somitiId) => once('add-admin', async () => {
     if (!validCred(addAdminForm.email, addAdminForm.password)) return;
     const r = await invokeManage({ action: 'add_admin', somiti_id: somitiId, email: addAdminForm.email.trim(), password: addAdminForm.password });
-    if (r.error) { alert('অ্যাডমিন যোগ করা যায়নি: ' + r.error); return; }
+    if (r.error) { notify('অ্যাডমিন যোগ করা যায়নি: ' + r.error); return; }
     setAddAdminForm({ email: '', password: '' });
     await loadSomitiUsers(somitiId);
     await loadPlatform();
   });
   const removeSomitiUser = (u, somitiId) => once('rm-' + u.user_id, async () => {
-    if (!window.confirm(u.email + ' অ্যাকাউন্টটি মুছে ফেলবেন?')) return;
+    if (!await askConfirm(u.email + ' অ্যাকাউন্টটি মুছে ফেলবেন?')) return;
     const r = await invokeManage({ action: 'remove_user', user_id: u.user_id });
-    if (r.error) { alert('মোছা যায়নি: ' + r.error); return; }
+    if (r.error) { notify('মোছা যায়নি: ' + r.error); return; }
     await loadSomitiUsers(somitiId);
     await loadPlatform();
   });
@@ -997,15 +997,15 @@ function App() {
     const name = newMember.name.trim().replace(/\s+/g, ' ');
     const mobile = newMember.mobile.trim();
     if (!name || !mobile) {
-      alert('দয়া করে সব তথ্য পূরণ করুন');
+      notify('দয়া করে সব তথ্য পূরণ করুন');
       return;
     }
     if (name.length > 60) {
-      alert('নাম ৬০ অক্ষরের মধ্যে হতে হবে');
+      notify('নাম ৬০ অক্ষরের মধ্যে হতে হবে');
       return;
     }
     if (members.some(m => m.mobile === mobile)) {
-      alert('এই মোবাইল নম্বরে আগেই একজন সদস্য আছেন');
+      notify('এই মোবাইল নম্বরে আগেই একজন সদস্য আছেন');
       return;
     }
     const { data, error } = await supabase
@@ -1014,7 +1014,7 @@ function App() {
       .select('id, name, mobile, status')
       .single();
     if (error) {
-      alert('সদস্য যোগ করা যায়নি: ' + error.message);
+      notify('সদস্য যোগ করা যায়নি: ' + error.message);
       return;
     }
     setMembers(prev => [...prev, data]);
@@ -1031,11 +1031,11 @@ function App() {
     const name = editData.name.trim().replace(/\s+/g, ' ');
     const mobile = editData.mobile.trim();
     if (!name || !mobile || name.length > 60) {
-      alert('নাম (সর্বোচ্চ ৬০ অক্ষর) ও মোবাইল নম্বর দিতে হবে');
+      notify('নাম (সর্বোচ্চ ৬০ অক্ষর) ও মোবাইল নম্বর দিতে হবে');
       return;
     }
     if (members.some(m => m.id !== id && m.mobile === mobile)) {
-      alert('এই মোবাইল নম্বরে আগেই একজন সদস্য আছেন');
+      notify('এই মোবাইল নম্বরে আগেই একজন সদস্য আছেন');
       return;
     }
     const { error } = await supabase
@@ -1043,7 +1043,7 @@ function App() {
       .update({ name, mobile })
       .eq('id', id);
     if (error) {
-      alert('সংরক্ষণ করা যায়নি: ' + error.message);
+      notify('সংরক্ষণ করা যায়নি: ' + error.message);
       return;
     }
     setMembers(members.map(m => (m.id === id ? { ...m, name, mobile } : m)));
@@ -1053,7 +1053,7 @@ function App() {
   const deleteMember = async (id) => {
     const { error } = await supabase.from('members').delete().eq('id', id);
     if (error) {
-      alert('মুছে ফেলা যায়নি: ' + error.message);
+      notify('মুছে ফেলা যায়নি: ' + error.message);
       return;
     }
     setMembers(members.filter(m => m.id !== id));
@@ -1083,22 +1083,22 @@ function App() {
   const createLoanImpl = async () => {
     const principal = round2(parseFloat(loanForm.principal));
     if (!loanForm.memberId) {
-      alert('দয়া করে সদস্য বাছাই করুন');
+      notify('দয়া করে সদস্য বাছাই করুন');
       return;
     }
     if (!validAmount(principal)) {
-      alert('লোনের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
+      notify('লোনের পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
       return;
     }
 
     if (principal > cashBalance) {
-      alert(cashBalance > 0
+      notify(cashBalance > 0
         ? 'লোন দেওয়ার মতো নগদ টাকা আছে ৳' + money(cashBalance) + '। এর বেশি লোন দেওয়া যাবে না।'
         : 'এখন লোন দেওয়ার মতো নগদ টাকা নেই (ব্যালেন্স ৳' + money(cashBalance) + ')।');
       return;
     }
     if (membersWithActiveLoan.has(parseInt(loanForm.memberId))) {
-      alert('এই সদস্যের একটি লোন এখনো চলমান। আগের লোন পরিশোধ না হওয়া পর্যন্ত নতুন লোন নেওয়া যাবে না।');
+      notify('এই সদস্যের একটি লোন এখনো চলমান। আগের লোন পরিশোধ না হওয়া পর্যন্ত নতুন লোন নেওয়া যাবে না।');
       return;
     }
 
@@ -1121,7 +1121,7 @@ function App() {
       .select()
       .single();
     if (error) {
-      alert(error.code === '23505' ? 'এই সদস্যের একটি লোন এখনো চলমান। আগের লোন পরিশোধ না হওয়া পর্যন্ত নতুন লোন নেওয়া যাবে না।' : (String(error.message).includes('insufficient_funds') ? 'লোন দেওয়ার মতো যথেষ্ট নগদ টাকা নেই।' : 'লোন তৈরি করা যায়নি: ' + error.message));
+      notify(error.code === '23505' ? 'এই সদস্যের একটি লোন এখনো চলমান। আগের লোন পরিশোধ না হওয়া পর্যন্ত নতুন লোন নেওয়া যাবে না।' : (String(error.message).includes('insufficient_funds') ? 'লোন দেওয়ার মতো যথেষ্ট নগদ টাকা নেই।' : 'লোন তৈরি করা যায়নি: ' + error.message));
       return;
     }
 
@@ -1192,7 +1192,7 @@ function App() {
     try {
       await fn();
     } catch (err) {
-      alert('PDF তৈরি করা যায়নি: ' + err.message);
+      notify('PDF তৈরি করা যায়নি: ' + err.message);
     }
   };
 
@@ -2380,7 +2380,7 @@ function App() {
                       onClick={() => {
                         const v = parseFloat(tempContribution);
                         if (!validAmount(v)) {
-                          alert('মাসিক জমার পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
+                          notify('মাসিক জমার পরিমাণ শূন্যের বেশি একটি সঠিক সংখ্যা হতে হবে');
                           return;
                         }
                         setMonthlyContribution(v);
@@ -2452,7 +2452,7 @@ function App() {
                       onClick={() => {
                         const v = parseInt(tempMeetingDay, 10);
                         if (!(v >= 1 && v <= 28)) {
-                          alert('তারিখ ১ থেকে ২৮-এর মধ্যে একটি সংখ্যা হতে হবে');
+                          notify('তারিখ ১ থেকে ২৮-এর মধ্যে একটি সংখ্যা হতে হবে');
                           return;
                         }
                         setMeetingDay(v);
@@ -2492,7 +2492,7 @@ function App() {
                       onClick={() => {
                         const list = parseList(tempLoanInterestRates, { min: 0, max: 100 });
                         if (!list.length || list.length !== listTokenCount(tempLoanInterestRates)) {
-                          alert('সুদের হার ০ থেকে ১০০-র মধ্যে সংখ্যা হতে হবে, কমা দিয়ে আলাদা করুন। যেমন: 5,7.5,10');
+                          notify('সুদের হার ০ থেকে ১০০-র মধ্যে সংখ্যা হতে হবে, কমা দিয়ে আলাদা করুন। যেমন: 5,7.5,10');
                           return;
                         }
                         const clean = [...new Set(list)].join(',');
@@ -2531,7 +2531,7 @@ function App() {
                       onClick={() => {
                         const list = parseList(tempLoanTerms, { integer: true, min: 1, max: 120 });
                         if (!list.length || list.length !== listTokenCount(tempLoanTerms)) {
-                          alert('মেয়াদ ১ থেকে ১২০ মাসের মধ্যে পূর্ণ সংখ্যা হতে হবে, কমা দিয়ে আলাদা করুন। যেমন: 3,6,12');
+                          notify('মেয়াদ ১ থেকে ১২০ মাসের মধ্যে পূর্ণ সংখ্যা হতে হবে, কমা দিয়ে আলাদা করুন। যেমন: 3,6,12');
                           return;
                         }
                         const clean = [...new Set(list)].join(',');
@@ -2623,8 +2623,8 @@ function App() {
                                     ✏️ সম্পাদনা
                                   </button>
                                   <button
-                                    onClick={() => {
-                                      if (window.confirm(`${member.name} কে মুছে ফেলতে চান? তার সব জমা ও লোনের তথ্যও স্থায়ীভাবে মুছে যাবে।`)) {
+                                    onClick={async () => {
+                                      if (await askConfirm(`${member.name} কে মুছে ফেলতে চান? তার সব জমা ও লোনের তথ্যও স্থায়ীভাবে মুছে যাবে।`)) {
                                         deleteMember(member.id);
                                       }
                                     }}
@@ -3095,4 +3095,92 @@ function App() {
   );
 }
 
-export default App;
+// ===== অ্যাপের নিজস্ব ডায়ালগ (ব্রাউজারের alert/confirm/prompt-এর বদলে) =====
+let dialogPush = null;
+function askDialog(opts) {
+  return new Promise((resolve) => {
+    if (!dialogPush) {
+      if (opts.type === 'confirm') resolve(window.confirm(opts.message));
+      else if (opts.type === 'prompt') resolve(window.prompt(opts.message));
+      else { window.alert(opts.message); resolve(true); }
+      return;
+    }
+    dialogPush({ ...opts, resolve });
+  });
+}
+const notify = (message) => askDialog({ type: 'alert', message: String(message) });
+const askConfirm = (message) => askDialog({ type: 'confirm', message: String(message) });
+const askPrompt = (message) => askDialog({ type: 'prompt', message: String(message) });
+
+function DialogHost() {
+  const [queue, setQueue] = useState([]);
+  const [text, setText] = useState('');
+  const okRef = useRef(null);
+  const inputRef = useRef(null);
+  const prevFocus = useRef(null);
+  useEffect(() => {
+    dialogPush = (d) => setQueue(q => [...q, d]);
+    return () => { dialogPush = null; };
+  }, []);
+  const cur = queue[0];
+  useEffect(() => {
+    if (!cur) return;
+    prevFocus.current = document.activeElement;
+    setText('');
+    const t = setTimeout(() => { (inputRef.current || okRef.current)?.focus(); }, 0);
+    return () => clearTimeout(t);
+  }, [cur]);
+  if (!cur) return null;
+  const finish = (value) => {
+    const prev = prevFocus.current;
+    setQueue(q => q.slice(1));
+    cur.resolve(value);
+    if (prev && prev.focus) setTimeout(() => { try { prev.focus(); } catch (e) { /* ignore */ } }, 0);
+  };
+  const cancelValue = cur.type === 'prompt' ? null : false;
+  const okValue = cur.type === 'prompt' ? text : true;
+  const lines = cur.message.split('\n');
+  const title = cur.type === 'alert' ? 'জানানো হচ্ছে' : cur.type === 'prompt' ? 'নিশ্চিত করুন' : 'আপনি কি নিশ্চিত?';
+  const icon = cur.type === 'alert' ? 'ℹ️' : cur.type === 'prompt' ? '✍️' : '❓';
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] p-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); finish(cancelValue); }
+        else if (e.key === 'Enter' && cur.type !== 'prompt') { e.preventDefault(); finish(okValue); }
+      }}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby="app-dialog-msg"
+        className="bg-white rounded-2xl border-2 border-teal-200 p-6 w-full max-w-sm shadow-2xl">
+        <div className="text-center mb-5">
+          <div className="text-5xl mb-3">{icon}</div>
+          <h2 id="app-dialog-title" className="text-xl font-bold bg-gradient-to-r from-teal-700 to-cyan-700 bg-clip-text text-transparent mb-2">{title}</h2>
+          <div id="app-dialog-msg" className="text-gray-700 text-sm break-words">
+            {lines.map((l, i) => <p key={i} className={i ? 'mt-1' : ''}>{l}</p>)}
+          </div>
+          {cur.type === 'prompt' && (
+            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finish(text); } }}
+              className="mt-3 w-full h-9 px-3 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500" aria-label="লিখুন" />
+          )}
+        </div>
+        <div className="flex flex-col gap-2 w-full">
+          <button ref={okRef} onClick={() => finish(okValue)}
+            className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 hover:shadow-lg text-white h-9 px-4 rounded-lg font-medium transition text-sm">
+            {cur.type === 'alert' ? 'ঠিক আছে' : '✓ নিশ্চিত করুন'}
+          </button>
+          {cur.type !== 'alert' && (
+            <button onClick={() => finish(cancelValue)}
+              className="w-full bg-gray-100 hover:bg-gray-200 text-gray-900 h-9 px-4 rounded-lg font-medium transition border border-gray-300 text-sm">
+              ✕ বাতিল করুন
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AppWithDialogs() {
+  return (<><App /><DialogHost /></>);
+}
+
+export default AppWithDialogs;
