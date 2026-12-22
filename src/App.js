@@ -1505,8 +1505,8 @@ function App() {
                 </div>
                 <div className="mt-2 md:mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-green-50 border border-green-200 p-3">
                   <div>
-                    <p className="text-xs md:text-sm text-green-900 font-semibold">নতুন লোন দেওয়া যাবে (১০০ টাকার গুণিতকে)</p>
-                    <p className="text-xs text-gray-700">এখনকার নগদ ৳{money(Math.max(cashBalance, 0))} + আগামী মাসের সংগ্রহ ৳{money(nextTotal)}</p>
+                    <p className="text-xs md:text-sm text-green-900 font-semibold">{monthYearLabel(nextMonthYm)}-এর মিটিংয়ে সংগ্রহের পর লোন দেওয়া যাবে (১০০ টাকার গুণিতকে)</p>
+                    <p className="text-xs text-gray-700">আজ হাতে আছে ৳{money(Math.max(cashBalance, 0))} (আজ এর বেশি লোন দেওয়া যাবে না) + আগামী মাসের সংগ্রহ ৳{money(nextTotal)}</p>
                     <p className="text-xl md:text-3xl font-black text-green-700">৳{money(lendable)}</p>
                   </div>
                   <p className="text-xs md:text-sm text-gray-700">এক্সট্রা থাকবে: <span className="font-bold">৳{money(leftover)}</span></p>
