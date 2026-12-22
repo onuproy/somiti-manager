@@ -3105,9 +3105,11 @@ function App() {
 }
 
 // ===== অ্যাপের নিজস্ব ডায়ালগ (ব্রাউজারের alert/confirm/prompt-এর বদলে) =====
-let dialogPush = null;
+// window-এ রাখা হয়েছে, যাতে কোড হট-রিলোড হলেও ডায়ালগ হোস্ট হারিয়ে না যায়
+const getDialogPush = () => window.__somitiDialogPush || null;
 function askDialog(opts) {
   return new Promise((resolve) => {
+    const dialogPush = getDialogPush();
     if (!dialogPush) {
       if (opts.type === 'confirm') resolve(window.confirm(opts.message));
       else if (opts.type === 'prompt') resolve(window.prompt(opts.message));
@@ -3128,8 +3130,9 @@ function DialogHost() {
   const inputRef = useRef(null);
   const prevFocus = useRef(null);
   useEffect(() => {
-    dialogPush = (d) => setQueue(q => [...q, d]);
-    return () => { dialogPush = null; };
+    const push = (d) => setQueue(q => [...q, d]);
+    window.__somitiDialogPush = push;
+    return () => { if (window.__somitiDialogPush === push) window.__somitiDialogPush = null; };
   }, []);
   const cur = queue[0];
   useEffect(() => {
