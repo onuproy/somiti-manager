@@ -29,7 +29,7 @@ const fetchAll = async (client, table, cols = '*') => {
   }
   return { data: all, error: null };
 };
-const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const round2 = (n) => Number(Math.round(Number(n) + 'e2') + 'e-2');
 const MAX_AMOUNT = 1000000000;
 const IDLE_LIMIT_MIN = 30; // কোনো কাজ না করলে এত মিনিট পর স্বয়ংক্রিয় লগআউট
 const MAX_SESSION_HOURS = 12; // একটানা লগইন থাকার সর্বোচ্চ সময়
@@ -43,6 +43,8 @@ const parseList = (str, { integer = false, min = 0, max = 100 } = {}) =>
 const listTokenCount = (str) => bnToEn(str).split(',').map(x => x.trim()).filter(Boolean).length;
 // লোনের হিসাব: শেষ কিস্তিতে পয়সার ব্যবধান সমন্বয় হয়, তাই মোট কখনো বেশি/কম হয় না
 const loanRepaidAmount = (l) => (l.paidInstallments >= l.totalInstallments ? l.totalAmount : round2(l.paidInstallments * l.monthlyKisti));
+// সুদ আয়: শুধু যে অনুপাতে লোন শোধ হয়েছে সেই অংশের সুদ
+const loanInterestReceived = (l) => (l.totalAmount > 0 ? round2((loanRepaidAmount(l) / l.totalAmount) * (l.totalAmount - l.principal)) : 0);
 const loanOutstanding = (l) => Math.max(round2(l.totalAmount - loanRepaidAmount(l)), 0);
 const installmentAmount = (l, idx) => (idx === l.totalInstallments - 1 ? round2(l.totalAmount - (l.totalInstallments - 1) * l.monthlyKisti) : l.monthlyKisti);
 // n মাস পরের তারিখ; মাসে সেই দিন না থাকলে মাসের শেষ দিন (৩১ জানুয়ারি + ১ মাস = ২৮ ফেব্রুয়ারি)
@@ -242,14 +244,16 @@ function App() {
     e.preventDefault();
     setLoginError('');
     setLoggingIn(true);
+    localStorage.setItem('loginTime', Date.now().toString());
+    localStorage.setItem('lastActivity', Date.now().toString());
     const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword });
     setLoggingIn(false);
     if (error) {
+      localStorage.removeItem('loginTime');
+      localStorage.removeItem('lastActivity');
       setLoginError('ইমেইল বা পাসওয়ার্ড ভুল');
       return;
     }
-    localStorage.setItem('loginTime', Date.now().toString());
-    localStorage.setItem('lastActivity', Date.now().toString());
     setLoginPassword('');
   };
 
@@ -351,8 +355,28 @@ function App() {
   };
 
   // Load everything from Supabase once signed in
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const uid = session?.user?.id;
+  const resetData = () => {
+    setMembers([]);
+    setContributions([]);
+    setExpenses([]);
+    setLoanRows([]);
+    setMonthlyContribution(1000); setTempContribution(1000);
+    setMonthlyStart(''); setTempMonthlyStart('');
+    setMeetingDay(5); setTempMeetingDay(5);
+    setLoanInterestRates('5,8,10,12,15'); setTempLoanInterestRates('5,8,10,12,15');
+    setLoanTerms('3,6,8,12'); setTempLoanTerms('3,6,8,12');
+  };
   useEffect(() => {
-    if (!session) {
+    let cancelled = false;
+    if (!uid) {
+      setPlatform([]); setSomitiUsers({}); setOpenSomitiId(null); setPwInputs({});
+      setNewSomiti({ name: '', email: '', password: '' }); setAddAdminForm({ email: '', password: '' });
+      setShowLogoutConfirm(false); setShowResetConfirm(false); setResetText(''); setShowContributionHistory(null);
+      setCancelingId(null); setCancelReason(''); setEditingExpenseId(null); setExpandedLoanId(null);
+      setLoadError(''); setDataLoading(false);
       setMembers([]);
       setContributions([]);
       setExpenses([]);
@@ -369,10 +393,13 @@ function App() {
     }
     const load = async () => {
       setDataLoading(true);
+      setLoadError('');
+      resetData();
       try {
       const acc = await supabase.rpc('my_access');
+      if (cancelled) return;
       if (acc.error) {
-        alert('অ্যাকাউন্টের তথ্য লোড করা যায়নি: ' + acc.error.message);
+        setLoadError('অ্যাকাউন্টের তথ্য লোড করা যায়নি: ' + acc.error.message);
         return;
       }
       const a = acc.data && acc.data[0];
@@ -393,9 +420,10 @@ function App() {
       ]);
       const failed = [m, c, e, l, st].find(r => r.error);
       if (failed) {
-        alert('ডেটা লোড করা যায়নি: ' + failed.error.message);
+        setLoadError('ডেটা লোড করা যায়নি: ' + failed.error.message);
         return;
       }
+      if (cancelled) return;
       setMembers(m.data);
       setContributions(c.data.map(rowToContribution));
       setExpenses(e.data.map(rowToExpense));
@@ -424,12 +452,16 @@ function App() {
         setLoanTerms(cfg.loan_terms);
         setTempLoanTerms(cfg.loan_terms);
       }
+      } catch (err) {
+        if (!cancelled) setLoadError('তথ্য লোড করা যায়নি: ' + (err && err.message ? err.message : 'নেটওয়ার্ক সমস্যা'));
       } finally {
-        setDataLoading(false);
+        if (!cancelled) setDataLoading(false);
       }
     };
     load();
-  }, [session]);
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, reloadKey]);
 
   const transactions = contributions
     .map(c => ({
@@ -614,9 +646,14 @@ function App() {
     const paid = Math.min(Math.max(loan.paidInstallments + delta, 0), loan.totalInstallments);
     const status = paid >= loan.totalInstallments ? 'completed' : 'active';
     if (status === 'completed' && !window.confirm('এটি শেষ কিস্তি। পরিশোধ করলে লোনটি "পরিশোধিত" হয়ে লক হয়ে যাবে এবং আর বদলানো যাবে না। নিশ্চিত?')) return;
-    const { error } = await supabase.from('loans').update({ paid_installments: paid, status, last_paid_at: lastPaidAt }).eq('id', loan.id);
+    const { data, error } = await supabase.from('loans').update({ paid_installments: paid, status, last_paid_at: lastPaidAt }).eq('id', loan.id).eq('paid_installments', loan.paidInstallments).neq('status', 'completed').select('id');
     if (error) {
       alert('কিস্তি আপডেট করা যায়নি: ' + error.message);
+      return;
+    }
+    if (!data || data.length !== 1) {
+      alert('এই লোনটি অন্য কোথাও বদলে গেছে। তথ্য নতুন করে লোড করা হচ্ছে।');
+      setReloadKey(k => k + 1);
       return;
     }
     setLoanRows(prev => prev.map(l => (l.id === loan.id ? { ...l, paidInstallments: paid, status, lastPaidAt } : l)));
@@ -638,13 +675,21 @@ function App() {
     const rest = loanOutstanding(loan);
     if (!window.confirm(loan.member + '-এর ' + loan.paidInstallments + 'টি কিস্তির পর বাকি ৳' + money(rest) + ' একসাথে পরিশোধ করে লোনটি সম্পূর্ণ বন্ধ করবেন? পরিশোধের তারিখ: ' + new Date(date).toLocaleDateString('bn-BD') + '। এরপর আর বদলানো যাবে না, সদস্য নতুন লোন নিতে পারবেন।')) return;
     setSavingPayoff(true);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('loans')
-      .update({ paid_installments: loan.totalInstallments, status: 'completed', payoff_date: date, payoff_after: loan.paidInstallments })
-      .eq('id', loan.id);
+      .update({ paid_installments: loan.totalInstallments, status: 'completed', payoff_date: date, payoff_after: loan.paidInstallments, last_paid_at: null })
+      .eq('id', loan.id)
+      .eq('paid_installments', loan.paidInstallments)
+      .neq('status', 'completed')
+      .select('id');
     setSavingPayoff(false);
     if (error) {
       alert('সম্পূর্ণ পরিশোধ রেকর্ড করা যায়নি: ' + error.message);
+      return;
+    }
+    if (!data || data.length !== 1) {
+      alert('এই লোনটি অন্য কোথাও বদলে গেছে। তথ্য নতুন করে লোড করা হচ্ছে।');
+      setReloadKey(k => k + 1);
       return;
     }
     setLoanRows(prev => prev.map(l => (l.id === loan.id ? { ...l, paidInstallments: loan.totalInstallments, status: 'completed', payoffDate: date, payoffAfter: loan.paidInstallments, lastPaidAt: null } : l)));
@@ -793,10 +838,9 @@ function App() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setShowContributionHistory(null);
-        setShowResetConfirm(false);
-        setResetText('');
-        setShowLogoutConfirm(false);
+        setShowContributionHistory(v => (v ? null : v));
+        setShowResetConfirm(v => (v ? false : v));
+        setShowLogoutConfirm(v => (v ? false : v));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -804,9 +848,12 @@ function App() {
   }, []);
   useEffect(() => {
     if (showContributionHistory || showResetConfirm || showLogoutConfirm) {
+      const prev = document.activeElement;
       const el = document.querySelector('[role="dialog"]');
       if (el) el.focus();
+      return () => { if (prev && prev.focus && document.body.contains(prev)) prev.focus(); };
     }
+    return undefined;
   }, [showContributionHistory, showResetConfirm, showLogoutConfirm]);
 
   // সুপার অ্যাডমিন সমিতি বন্ধ করলে চালু থাকা সেশনেও কিছুক্ষণের মধ্যে অ্যাক্সেস বন্ধ হয়
@@ -880,10 +927,15 @@ function App() {
     if (typed === null) return;
     if (typed.trim() !== row.name) { alert('নাম মেলেনি, মোছা হয়নি'); return; }
     const ul = await supabase.rpc('somiti_users', { p_somiti: row.somiti_id });
-    const users = ul.data || [];
+    if (ul.error) { alert('অ্যাকাউন্টের তালিকা আনা যায়নি, মোছা হয়নি: ' + ul.error.message); return; }
+    const users = (ul.data || []).filter(u => u.user_id !== session?.user?.id);
     const { error } = await supabase.rpc('delete_somiti', { p_id: row.somiti_id });
     if (error) { alert('মোছা যায়নি: ' + error.message); return; }
-    for (const u of users) await invokeManage({ action: 'remove_user', user_id: u.user_id });
+    const failedUsers = [];
+    for (const u of users) { const r = await invokeManage({ action: 'remove_user', user_id: u.user_id }); if (r.error) failedUsers.push(u.email); }
+    if (failedUsers.length) alert('সমিতি মোছা হয়েছে, কিন্তু এই লগইন মোছা যায়নি: ' + failedUsers.join(', '));
+    setOpenSomitiId(null);
+    setSomitiUsers(prev => { const n = { ...prev }; delete n[row.somiti_id]; return n; });
     await loadPlatform();
   });
   const resetUserPassword = (u) => once('pw-' + u.user_id, async () => {
@@ -1013,7 +1065,7 @@ function App() {
   const eligibleMembers = members.filter(m => !membersWithActiveLoan.has(m.id));
 
   const createLoanImpl = async () => {
-    const principal = parseFloat(loanForm.principal);
+    const principal = round2(parseFloat(loanForm.principal));
     if (!loanForm.memberId) {
       alert('দয়া করে সদস্য বাছাই করুন');
       return;
@@ -1156,7 +1208,7 @@ function App() {
     const totalIn = transactions.reduce((s, t) => s + t.amount, 0);
     const activeLoans = loans.filter(l => l.status === 'active');
     const activeLoanAmount = activeLoans.reduce((s, l) => s + l.principal, 0);
-    const interestEarned = loans.reduce((s, l) => s + (l.totalAmount - l.principal), 0);
+    const interestEarned = round2(loans.reduce((s, l) => s + loanInterestReceived(l), 0));
     const totalOut = expenses.reduce((s, e) => s + e.amount, 0);
 
     const byMonth = {};
@@ -1236,6 +1288,21 @@ function App() {
     return <div className="min-h-screen flex items-center justify-center text-gray-600">লোড হচ্ছে...</div>;
   }
 
+  if (isLoggedIn && loadError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+        <div role="alert" className="bg-white rounded-xl border border-gray-200 p-6 max-w-sm w-full text-center">
+          <div className="text-4xl mb-3">⚠️</div>
+          <p className="text-sm text-gray-800 mb-4 break-words">{loadError}</p>
+          <div className="flex gap-2 justify-center">
+            <button onClick={() => setReloadKey(k => k + 1)} className="bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-4 h-9 rounded-lg text-sm font-semibold">আবার চেষ্টা করুন</button>
+            <button onClick={handleLogout} className="bg-gray-100 border border-gray-300 text-gray-800 px-4 h-9 rounded-lg text-sm font-medium">লগআউট</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (isLoggedIn && dataLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50" role="status" aria-live="polite">
@@ -1281,15 +1348,15 @@ function App() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">ইমেইল</label>
-              <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="আপনার ইমেইল" aria-label="ইমেইল" autoComplete="email" />
+              <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1">ইমেইল</label>
+              <input id="login-email" type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} className="w-full h-9 px-3 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 transition" placeholder="আপনার ইমেইল" aria-label="ইমেইল" autoComplete="email" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">পাসওয়ার্ড</label>
-              <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="পাসওয়ার্ড" aria-label="পাসওয়ার্ড" autoComplete="current-password" />
+              <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1">পাসওয়ার্ড</label>
+              <input id="login-password" type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="w-full h-9 px-3 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 transition" placeholder="পাসওয়ার্ড" aria-label="পাসওয়ার্ড" autoComplete="current-password" />
             </div>
             {loginError && <p role="alert" className="text-sm text-orange-700 font-medium">{loginError}</p>}
-            <button type="submit" disabled={loggingIn} className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition duration-200 disabled:opacity-60">
+            <button type="submit" disabled={loggingIn} className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 text-white h-9 text-sm rounded-lg font-semibold hover:shadow-lg transition duration-200 disabled:opacity-60">
               {loggingIn ? 'প্রবেশ করা হচ্ছে...' : 'প্রবেশ করুন'}
             </button>
           </form>
@@ -2109,7 +2176,7 @@ function App() {
 
                 <div className="bg-gradient-to-br from-purple-50 to-violet-50 rounded-xl border border-purple-200 p-3 md:p-6">
                   <p className="text-xs md:text-sm text-gray-600 font-semibold mb-1 md:mb-2">মোট সুদ আয়</p>
-                  <p className="text-base md:text-2xl font-bold text-purple-600">৳{money(loans.reduce((sum, l) => sum + (l.totalAmount - l.principal), 0))}</p>
+                  <p className="text-base md:text-2xl font-bold text-purple-600">৳{money(round2(loans.reduce((sum, l) => sum + loanInterestReceived(l), 0)))}</p>
                   <p className="text-[10px] md:text-xs text-gray-500 mt-1 md:mt-2">সব লোন থেকে</p>
                 </div>
 
@@ -2243,7 +2310,7 @@ function App() {
                           <td className="px-4 py-3 font-medium text-gray-900 [overflow-wrap:anywhere] min-w-[8rem]">{trans.memberName}</td>
                           <td className="px-4 py-3 text-gray-600">{trans.month}</td>
                           <td className="px-4 py-3 text-gray-600 text-xs">{new Date(trans.date).toLocaleDateString('bn-BD')}</td>
-                          <td className={`px-4 py-3 text-xs font-semibold ${trans.time && trans.time > '20:00' ? 'text-orange-700' : 'text-gray-600'}`}>{timeLabel(trans.time)}{trans.time && trans.time > '20:00' ? ' · দেরি' : ''}</td>
+                          <td className={`px-4 py-3 text-xs font-semibold ${trans.time && trans.time.slice(0, 5) > '20:00' ? 'text-orange-700' : 'text-gray-600'}`}>{timeLabel(trans.time)}{trans.time && trans.time.slice(0, 5) > '20:00' ? ' · দেরি' : ''}</td>
                           <td className="px-4 py-3 text-right font-bold text-gray-900">৳{money(trans.amount)}</td>
                         </tr>
                       ))}
@@ -2702,7 +2769,7 @@ function App() {
                           {(somitiUsers[row.somiti_id] || []).map((u) => (
                             <div key={u.user_id} className="flex flex-wrap items-center gap-2 mb-2">
                               <span className="text-sm text-gray-900 break-all min-w-0 flex-1">{u.email}</span>
-                              {!own && (
+                              {u.user_id !== session?.user?.id && (
                                 <>
                                   <input type="text" value={pwInputs[u.user_id] || ''} onChange={(e) => setPwInputs({ ...pwInputs, [u.user_id]: e.target.value })} placeholder="নতুন পাসওয়ার্ড" aria-label={u.email + ' এর নতুন পাসওয়ার্ড'} autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg w-40 bg-white" />
                                   <button onClick={() => resetUserPassword(u)} className="whitespace-nowrap bg-gray-100 border border-gray-300 text-gray-800 px-3 h-9 rounded-lg text-sm font-medium">🔑 পাসওয়ার্ড বদলান</button>
@@ -2711,9 +2778,9 @@ function App() {
                               )}
                             </div>
                           ))}
-                          {!own && (
+                          {(
                             <div className="flex flex-wrap items-center gap-2 mt-3">
-                              <input type="email" value={addAdminForm.email} onChange={(e) => setAddAdminForm({ ...addAdminForm, email: e.target.value })} placeholder="আরেকজন অ্যাডমিনের ইমেইল" aria-label="নতুন অ্যাডমিনের ইমেইল" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg flex-1 min-w-[10rem] bg-white" />
+                              <input type="email" value={addAdminForm.email} onChange={(e) => setAddAdminForm({ ...addAdminForm, email: e.target.value })} placeholder={own ? 'ম্যানেজারের ইমেইল' : 'আরেকজন অ্যাডমিনের ইমেইল'} aria-label="নতুন অ্যাডমিনের ইমেইল" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg flex-1 min-w-[10rem] bg-white" />
                               <input type="text" value={addAdminForm.password} onChange={(e) => setAddAdminForm({ ...addAdminForm, password: e.target.value })} placeholder="পাসওয়ার্ড" aria-label="নতুন অ্যাডমিনের পাসওয়ার্ড" autoComplete="off" className="h-9 px-3 text-sm border border-gray-300 rounded-lg w-40 bg-white" />
                               <button onClick={() => addSomitiAdmin(row.somiti_id)} className="whitespace-nowrap bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-3 h-9 rounded-lg text-sm font-semibold">➕ অ্যাডমিন যোগ</button>
                             </div>
