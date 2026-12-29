@@ -1,0 +1,23 @@
+name: Supabase keep-alive
+
+# Free-plan Supabase projects are paused after ~7 days without activity.
+# This sends a few harmless requests twice a week so the project stays active.
+on:
+  schedule:
+    - cron: "17 3 * * 1,4"   # Mon & Thu, 03:17 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase (auth + database API)
+        env:
+          URL: https://qzhvjdhhhqhsyvdhesty.supabase.co
+          # Publishable (anon) key: public by design, already shipped in the web app.
+          KEY: sb_publishable_i6bPJyy_eMF9Oa7nZjMjRg_UaSF5xEF
+        run: |
+          for path in "/auth/v1/settings" "/rest/v1/somitis?select=id&limit=1" "/rest/v1/members?select=id&limit=1"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -H "apikey: $KEY" "$URL$path")
+            echo "$path -> HTTP $code"
+          done
