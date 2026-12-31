@@ -229,6 +229,25 @@ function PasswordField({ value, onChange, placeholder, label, width = '' }) {
   );
 }
 
+// ডেটাবেস পৌঁছানো যাচ্ছে না (পজ হয়ে থাকা, সার্ভার বন্ধ বা ইন্টারনেট নেই) কি না
+const DB_DOWN = 'DB_DOWN';
+const SUPABASE_DASHBOARD_URL = 'https://supabase.com/dashboard/project/qzhvjdhhhqhsyvdhesty';
+function isDbDown(err, status) {
+  if (!err) return false;
+  if (status === 0 || status >= 500) return true;
+  if (err.name === 'AuthRetryableFetchError' || err.status === 0 || err.status >= 500) return true;
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(String(err.message || ''));
+}
+function DbDownNotice({ compact }) {
+  return (
+    <div role="alert" className={compact ? 'rounded-lg bg-orange-50 border border-orange-200 p-3 text-sm text-gray-800' : 'text-sm text-gray-800'}>
+      <p className="font-semibold mb-1">🌙 ডেটাবেস এখন সংযোগ দিচ্ছে না</p>
+      <p className="mb-1">ইন্টারনেট চালু আছে কি না দেখুন। ইন্টারনেট ঠিক থাকলে ডেটাবেস সম্ভবত ঘুমিয়ে আছে (অনেক দিন ব্যবহার না হলে এমন হয়)।</p>
+      <p>অ্যাডমিন <a href={SUPABASE_DASHBOARD_URL} target="_blank" rel="noopener noreferrer" className="text-teal-700 underline font-medium">Supabase ড্যাশবোর্ডে</a> গিয়ে "Restore project" চাপলে কয়েক মিনিটের মধ্যে আবার চালু হবে। তারপর এখানে আবার চেষ্টা করুন।</p>
+    </div>
+  );
+}
+
 function LoadingScreen({ text }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-teal-50 to-cyan-50" role="status" aria-live="polite">
@@ -260,6 +279,7 @@ function App() {
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [loginDown, setLoginDown] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const isLoggedIn = !!session;
 
@@ -275,6 +295,7 @@ function App() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
+    setLoginDown(false);
     setLoggingIn(true);
     localStorage.setItem('loginTime', Date.now().toString());
     localStorage.setItem('lastActivity', Date.now().toString());
@@ -283,7 +304,8 @@ function App() {
     if (error) {
       localStorage.removeItem('loginTime');
       localStorage.removeItem('lastActivity');
-      setLoginError('ইমেইল বা পাসওয়ার্ড ভুল');
+      if (isDbDown(error)) setLoginDown(true);
+      else setLoginError('ইমেইল বা পাসওয়ার্ড ভুল');
       return;
     }
     setLoginPassword('');
@@ -431,7 +453,7 @@ function App() {
       const acc = await supabase.rpc('my_access');
       if (cancelled) return;
       if (acc.error) {
-        setLoadError('অ্যাকাউন্টের তথ্য লোড করা যায়নি: ' + acc.error.message);
+        setLoadError(isDbDown(acc.error, acc.status) ? DB_DOWN : 'অ্যাকাউন্টের তথ্য লোড করা যায়নি: ' + acc.error.message);
         return;
       }
       const a = acc.data && acc.data[0];
@@ -452,7 +474,7 @@ function App() {
       ]);
       const failed = [m, c, e, l, st].find(r => r.error);
       if (failed) {
-        setLoadError('ডেটা লোড করা যায়নি: ' + failed.error.message);
+        setLoadError(isDbDown(failed.error, failed.status) ? DB_DOWN : 'ডেটা লোড করা যায়নি: ' + failed.error.message);
         return;
       }
       if (cancelled) return;
@@ -485,7 +507,7 @@ function App() {
         setTempLoanTerms(cfg.loan_terms);
       }
       } catch (err) {
-        if (!cancelled) setLoadError('তথ্য লোড করা যায়নি: ' + (err && err.message ? err.message : 'নেটওয়ার্ক সমস্যা'));
+        if (!cancelled) setLoadError(isDbDown(err) ? DB_DOWN : 'তথ্য লোড করা যায়নি: ' + (err && err.message ? err.message : 'নেটওয়ার্ক সমস্যা'));
       } finally {
         if (!cancelled) setDataLoading(false);
       }
@@ -1319,16 +1341,14 @@ function App() {
     return <LoadingScreen text="লোড হচ্ছে…" />;
   }
 
-  if (isLoggedIn && !accessLoaded) {
-    return <LoadingScreen text="লোড হচ্ছে…" />;
-  }
-
   if (isLoggedIn && loadError) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
         <div role="alert" className="bg-white rounded-xl border border-gray-200 p-6 max-w-sm w-full text-center">
-          <div className="text-4xl mb-3">⚠️</div>
-          <p className="text-sm text-gray-800 mb-4 break-words">{loadError}</p>
+          {loadError === DB_DOWN ? <div className="text-left mb-4"><DbDownNotice /></div> : (<>
+            <div className="text-4xl mb-3">⚠️</div>
+            <p className="text-sm text-gray-800 mb-4 break-words">{loadError}</p>
+          </>)}
           <div className="flex gap-2 justify-center">
             <button onClick={() => setReloadKey(k => k + 1)} className="bg-gradient-to-r from-teal-700 to-cyan-700 text-white px-4 h-9 rounded-lg text-sm font-semibold">আবার চেষ্টা করুন</button>
             <button onClick={handleLogout} className="bg-gray-100 border border-gray-300 text-gray-800 px-4 h-9 rounded-lg text-sm font-medium">লগআউট</button>
@@ -1336,6 +1356,10 @@ function App() {
         </div>
       </div>
     );
+  }
+
+  if (isLoggedIn && !accessLoaded && !dataLoading) {
+    return <LoadingScreen text="লোড হচ্ছে…" />;
   }
 
   if (isLoggedIn && dataLoading) {
@@ -1392,6 +1416,7 @@ function App() {
                 </button>
               </div>
             </div>
+            {loginDown && <DbDownNotice compact />}
             {loginError && <p role="alert" className="text-sm text-orange-700 font-medium">{loginError}</p>}
             <button type="submit" disabled={loggingIn} className="w-full bg-gradient-to-r from-teal-700 to-cyan-700 text-white h-9 text-sm rounded-lg font-semibold hover:shadow-lg transition duration-200 disabled:opacity-60">
               {loggingIn ? 'প্রবেশ করা হচ্ছে...' : 'প্রবেশ করুন'}
